@@ -110,6 +110,7 @@ def setup():
         "figure.titlesize": 13,
         "figure.titleweight": "bold",
         "svg.fonttype": "none",
+        "svg.hashsalt": "aerovigil",  # fixed element ids: rebuilt SVGs are identical
     })  # fmt: skip
 
 
@@ -119,11 +120,13 @@ def save(fig, name, caption, data, script):
     place_note(fig)
     rasterize_dense(fig)
     fig.savefig(OUT / f"{name}.png", dpi=DPI, bbox_inches="tight")
-    fig.savefig(OUT / f"{name}.svg", bbox_inches="tight")
+    fig.savefig(OUT / f"{name}.svg", bbox_inches="tight", metadata={"Date": None})
     plt.close(fig)
     data = [data] if isinstance(data, str) else list(data)
+    # forward slashes, so FIGURES.md links and the source check work on every system
+    data = [str(d).replace("\\", "/") for d in data]
     REGISTRY.append({"file": f"{name}.png", "caption": caption, "data": data,
-                     "script": script})  # fmt: skip
+                     "script": str(script).replace("\\", "/")})  # fmt: skip
     print(f"  {name}.png", flush=True)
     return OUT / f"{name}.png"
 

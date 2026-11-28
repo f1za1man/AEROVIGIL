@@ -44,6 +44,7 @@ def test_scripts_exist_and_tracked_sources_exist():
     for name, _, data, script in rows():
         assert (ROOT / script).is_file(), (name, script)
         for d in data:
+            assert "\\" not in d, (name, d)  # Windows-only path: breaks on Linux CI
             path = d.split(" (")[0].split(" + ")[0]
             if "*" in path or "{" in path:
                 continue

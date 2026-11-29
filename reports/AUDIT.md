@@ -10,7 +10,7 @@ which re-runs every check (about 25 minutes with the fresh-clone test). Status:
 **PASS** the check holds; **EXPLAINED** it does not hold literally, and the measured
 reason is given; **FAIL** something is wrong (none may remain).
 
-Result: 19 pass, 5 explained, 0 fail, 1 skipped (29 Nov 2026).
+Result: 20 pass, 5 explained, 0 fail (29 Nov 2026).
 
 | # | Section | Check | Status |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Result: 19 pass, 5 explained, 0 fail, 1 skipped (29 Nov 2026).
 | 21 | Consistency across the project | No stale outputs from old runs remain unmarked; every figure is newer than the final results | **PASS** |
 | 22 | Code hygiene | black, ruff and the full pytest suite pass | **PASS** |
 | 23 | Code hygiene | No stray duplicate files or unused diagnostics | **PASS** |
-| 24 | Code hygiene | A fresh clone plus the README steps reproduces the headline figure | **SKIP** |
+| 24 | Code hygiene | A fresh clone plus the README steps reproduces the headline figure | **PASS** |
 | 25 | Code hygiene | No hard-coded personal paths | **PASS** |
 
 ## Found and fixed during the audit
@@ -55,6 +55,7 @@ Result: 19 pass, 5 explained, 0 fail, 1 skipped (29 Nov 2026).
 | The FilterPy cross-check read v2 flights without dropping the IMU dropout rows | now drops them; re-run: our filter matches FilterPy to 1e-14 on 3 real flights. The filter input now refuses dropout rows outright |
 | 35 first-version scripts, 1 config, 4 docs and 3 result files that nothing used | removed with the owner's agreement (see Code hygiene) |
 | `consistency/diagnose_quaternion.py` no longer ran: it imported a helper removed earlier, which also smoothed over a fixed 250 rows ('2 s at 125 Hz') and used test flights; its final line named the NED frame as best on a 0.002 m/s^2 tie | the helpers now live in the tool, smooth over 2 s of `t_s`, read training flights, and break ties on the vertical error; re-run: order (x, y, z, w) with median tilt 11 deg, convention body_to_world / specific_force / ENU, as the project uses |
+| The audit's own personal-path check spelled out this computer's user name | the name is now read from the computer when the check runs |
 | An example command in `compare_trees.py` named a folder on this PC | replaced with a placeholder |
 
 ## Data and splits
@@ -69,7 +70,7 @@ Result: 19 pass, 5 explained, 0 fail, 1 skipped (29 Nov 2026).
 
 ### 3. Train / validation / test are flight-disjoint; unseen-mission sets are mission-disjoint; a test proves no window crosses splits
 
-**PASS.** Each of the 360 flights is in exactly one split (252/54/54, seed 42); missions per split: test curved 16, random 22, straight 16; train curved 76, random 100, straight 76; validation curved 16, random 22, straight 16. All 1,587 synthetic attacks sit in their source flight's split. `tests/evaluation/test_no_leakage.py` (windows, sequences, calibration sets, the seen and the three unseen-mission protocols, on the real files): 11 passed in 18.53s.
+**PASS.** Each of the 360 flights is in exactly one split (252/54/54, seed 42); missions per split: test curved 16, random 22, straight 16; train curved 76, random 100, straight 76; validation curved 16, random 22, straight 16. All 1,587 synthetic attacks sit in their source flight's split. `tests/evaluation/test_no_leakage.py` (windows, sequences, calibration sets, the seen and the three unseen-mission protocols, on the real files): 11 passed in 10.15s.
 
 ### 4. No test flight is used for training, tuning, normalisation, noise tuning, threshold calibration or attacker practice
 
@@ -177,17 +178,17 @@ Result: 19 pass, 5 explained, 0 fail, 1 skipped (29 Nov 2026).
 
 ### 22. black, ruff and the full pytest suite pass
 
-**PASS.** `black`: 162 files would be left unchanged.; `ruff`: All checks passed!; `pytest`: 291 passed, 54 warnings in 566.14s (0:09:26).
+**PASS.** `black`: 162 files would be left unchanged.; `ruff`: All checks passed!; `pytest`: 291 passed, 54 warnings in 286.99s (0:04:46).
 
 ### 23. No stray duplicate files or unused diagnostics
 
-**PASS.** No two tracked files have the same content (425 files), except `data/processed/module05_v2/feature_names.csv = data/processed/module07_v2/feature_names.csv` (each module records the 36 features it was built from; equal because Modules 05 and 07 use the same ones). Removed in this audit (first-version pipeline that nothing used any more; Git history before this commit keeps every file): attacks/ check_features, check_inputs, check_speed_column, generate_attacks, injector, plot_attacks, validate_attacks; baselines/ build_window_tables, check_inputs, datasets, plot_results, run_baselines, validate_windows; lstm/ alarms, build_sequences, check_inputs, common, datasets, diagnose_ae, evaluate_lstm, plot_lstm, sequences, train_models, tune_lstm, validate_sequences; preprocessing/ normalize_features, write_docs; windowing/ make_windows, pca_analysis; kalman/plot_filter (its `cusum_path` moved to kalman/detectors.py); configs/lstm/lstm.yaml; the v1 Module 03 docs; the Module 05 v1 results and the smoke-test attack manifest. Their tests were cut to the parts that test code v2 still uses (attack profiles and sampler, window statistics, the classical and LSTM models). 122 Python files remain. Kept although no pipeline step calls them, because each one produced a measured fact the project relies on: `data/analyze_raw_offsets.py` (true spoofing offset of every raw attacked flight); `data/analyze_timestamp_issues.py` (log gaps and their flight context); `data/check_gps_duplicates.py` (the two copies of a repeated gps.csv timestamp); `data/check_raw_streams.py` (gps vs raw_gps vs groundtruth in one raw flight); `data/inspect_timestamps.py` (sampling steps per flight); `data/profile_dataset.py` (column profile of the dataset); `data/verify_dataset.py` (dataset structure against its README); `data/verify_flight_ids.py` (flight ids are unique and complete); `consistency/diagnose_quaternion.py` (quaternion column order (x, y, z, w)); `kalman/crosscheck_filterpy.py` (own Kalman filter = FilterPy to 1e-14); `evaluation/compare_runs.py` (Step A old vs new table); `evaluation/compare_trees.py` (Step J clean rebuild vs committed results).
+**PASS.** No two tracked files have the same content (429 files), except `data/processed/module05_v2/feature_names.csv = data/processed/module07_v2/feature_names.csv` (each module records the 36 features it was built from; equal because Modules 05 and 07 use the same ones). Removed in this audit (first-version pipeline that nothing used any more; Git history before this commit keeps every file): attacks/ check_features, check_inputs, check_speed_column, generate_attacks, injector, plot_attacks, validate_attacks; baselines/ build_window_tables, check_inputs, datasets, plot_results, run_baselines, validate_windows; lstm/ alarms, build_sequences, check_inputs, common, datasets, diagnose_ae, evaluate_lstm, plot_lstm, sequences, train_models, tune_lstm, validate_sequences; preprocessing/ normalize_features, write_docs; windowing/ make_windows, pca_analysis; kalman/plot_filter (its `cusum_path` moved to kalman/detectors.py); configs/lstm/lstm.yaml; the v1 Module 03 docs; the Module 05 v1 results and the smoke-test attack manifest. Their tests were cut to the parts that test code v2 still uses (attack profiles and sampler, window statistics, the classical and LSTM models). 124 Python files remain. Kept although no pipeline step calls them, because each one produced a measured fact the project relies on: `data/analyze_raw_offsets.py` (true spoofing offset of every raw attacked flight); `data/analyze_timestamp_issues.py` (log gaps and their flight context); `data/check_gps_duplicates.py` (the two copies of a repeated gps.csv timestamp); `data/check_raw_streams.py` (gps vs raw_gps vs groundtruth in one raw flight); `data/inspect_timestamps.py` (sampling steps per flight); `data/profile_dataset.py` (column profile of the dataset); `data/verify_dataset.py` (dataset structure against its README); `data/verify_flight_ids.py` (flight ids are unique and complete); `consistency/diagnose_quaternion.py` (quaternion column order (x, y, z, w)); `kalman/crosscheck_filterpy.py` (own Kalman filter = FilterPy to 1e-14); `evaluation/compare_runs.py` (Step A old vs new table); `evaluation/compare_trees.py` (Step J clean rebuild vs committed results).
 
 ### 24. A fresh clone plus the README steps reproduces the headline figure
 
-**SKIP.** skipped (run with --clone; needs the commit pushed and ~10 min)
+**PASS.** Cloned https://github.com/f1za1man/AEROVIGIL.git at 9baabb4 into an empty folder, made a new virtual environment, `pip install -r requirements.txt -r requirements-dev.txt`, `pip install -e .`, then `.\make.ps1 smoke` (253 passed, 38 skipped, 54 warnings in 111.63s (0:01:51)) and `make_figures.py --only M8`: the headline figure `reports/figures/final/M8_stealth_frontier.png` is byte for byte the committed one, and 0 files under `reports/` changed after rebuilding every table and the M8 figures. Total 12.2 min.
 
 ### 25. No hard-coded personal paths
 
-**PASS.** 425 tracked files searched for drive paths, user names and home folders: none.
+**PASS.** 429 tracked files searched for drive paths, user names and home folders: none.
 

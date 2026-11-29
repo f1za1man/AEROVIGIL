@@ -164,8 +164,11 @@ def m6_whitened():
     fig.tight_layout()
     S.note(fig, "Each component is centred and scaled with the median / MAD from "
                 "training and validation flights. Velocity innovations match a standard "
-                "normal; the east position innovation is wider (a slow bias builds up "
-                "over long flights), which the budget-based thresholds absorb.")  # fmt: skip
+                "normal. Position innovations have heavier tails, and on some flights "
+                "they sit off zero for the whole flight: the offset follows the flight's "
+                "mean velocity (correlation 0.9 over the 144 normal flights). A fixed GPS "
+                "delay does not explain it (adding one makes the filter fit worse); the "
+                "budget-based thresholds absorb it.")  # fmt: skip
     return S.save(fig, "M6_whitened_innovations",
                   "The filter's whitened innovations on normal test flights against a "
                   "standard normal: velocity fits, east position is wider.",
@@ -213,8 +216,9 @@ def m6_cusum():
     fig.suptitle(f"Kalman CUSUM over the whitened innovations (k = {c['k']:g})")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     S.note(fig, "Two-sided CUSUM per innovation component; the largest of the eight "
-                "sums is shown. It resets after an alarm and over data gaps. On long "
-                "flights a slow bias in the position innovation makes it climb even "
+                "sums is shown. It resets after an alarm and over data gaps. On normal "
+                "flights whose position innovation sits off zero (mostly random-mission "
+                "flights holding one direction; flight length does not matter) it climbs "
                 "without an attack, which is why its threshold is so high.")  # fmt: skip
     return S.save(fig, "M6_cusum_trace",
                   "The CUSUM statistic over time for the same three flights, with its "

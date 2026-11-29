@@ -1,7 +1,8 @@
 """Step K, plan M13: screenshots of the offline demo dashboard.
 
 Starts the Streamlit app headless on a spare port, opens it in headless Microsoft Edge
-over the DevTools protocol, waits a real 25 s for every chart to draw (Edge's own
+over the DevTools protocol, waits until the last section (the alarm explanation) has
+drawn and the app has stopped running, at least 25 s and at most 120 s (Edge's own
 --virtual-time-budget screenshot catches the page half-drawn), and saves a full-page
 PNG of the default view. Skipped, with a message, where Edge, the websockets package or
 the demo data (data/processed/demo, built by `.\\make.ps1 demo-data`) is missing. The
@@ -28,7 +29,8 @@ DATA = S.ROOT / "data" / "processed" / "demo" / "scenarios.parquet"
 EDGE = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")]  # fmt: skip
 APP_PORT, CDP_PORT = 8599, 9339
-WIDTH, HEIGHT, WAIT_S = 1500, 4200, 25.0
+WIDTH, HEIGHT, WAIT_S, MAX_WAIT_S = 1500, 4200, 25.0, 120.0
+DONE_TEXT = "GPS SPOOFING ALARM at"  # the explanation, drawn last
 
 
 def edge():
@@ -64,6 +66,22 @@ async def capture(ws_url, url, out):
                    deviceScaleFactor=1, mobile=False)  # fmt: skip
         await call("Page.navigate", url=url)
         await asyncio.sleep(WAIT_S)
+        check = (
+            f"document.body.innerText.includes({json.dumps(DONE_TEXT)}) && "
+            "!document.querySelector('[data-testid=\"stStatusWidget\"]')"
+        )
+        waited = WAIT_S
+        while waited < MAX_WAIT_S:
+            r = await call("Runtime.evaluate", expression=check, returnByValue=True)
+            if r.get("result", {}).get("value"):
+                break
+            await asyncio.sleep(1.0)
+            waited += 1.0
+        else:
+            raise SystemExit(
+                f"the dashboard did not finish drawing in {MAX_WAIT_S:g} s"
+            )
+        await asyncio.sleep(3.0)  # let the last chart settle
         r = await call("Page.captureScreenshot", format="png")
         out.write_bytes(base64.b64decode(r["data"]))
 

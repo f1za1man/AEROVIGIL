@@ -11,6 +11,8 @@ ME = "src/aerovigil/figures/data_figs.py"
 M03 = S.ROOT / "data" / "interim" / "module03"
 V2 = S.ROOT / "data" / "processed" / "module03_v2"
 COVERAGE = M03 / "raw_coverage.csv"
+BASE_REPORT = S.ROOT / "data" / "interim" / "module03_v2" / "base_report.csv"
+MISSION_COL = {"curved": "#257de0", "random": "#f47230", "straight": "#00b894"}
 SPLITS = M03 / "flight_splits.csv"
 MISSIONS = ["curved", "random", "straight"]
 COND = {"normal": ("Normal", "#257de0"), "attacked": ("Attacked", "#f47230")}
@@ -41,13 +43,21 @@ def m2_flights():
                   str(COVERAGE.relative_to(S.ROOT)), ME)  # fmt: skip
 
 
+def base_report():
+    """Module 03 v2 report: one row per flight of the base table every result uses."""
+    r = pd.read_csv(BASE_REPORT)
+    r["condition"] = np.where(r["attacked"] == 1, "attacked", "normal")
+    r["rows_per_s"] = r["rows"] / r["duration_s"]
+    return r
+
+
 def m2_durations():
-    r = coverage()
+    r = base_report()
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharey=True)
     bins = np.arange(0, 310, 10)
     for ax, m in zip(axes, MISSIONS):
         for c in ["normal", "attacked"]:
-            v = r.loc[(r["mission"] == m) & (r["condition"] == c), "merged_duration_s"]
+            v = r.loc[(r["mission"] == m) & (r["condition"] == c), "duration_s"]
             ax.hist(v, bins=bins, histtype="step", linewidth=2, color=COND[c][1],
                     label=f"{COND[c][0]} (median {v.median():.0f} s)")  # fmt: skip
         ax.set_title(m.capitalize())
@@ -55,37 +65,39 @@ def m2_durations():
         ax.legend(loc="upper right", fontsize=8)
     axes[0].set_ylabel("Flights")
     fig.suptitle("Flight durations per mission", y=1.03)
+    S.note(fig, "Duration of the Module 03 v2 base table (the whole raw GPS log). The "
+                "Merged CSV of the dataset cuts the end of each flight and is about 10% "
+                "shorter.")  # fmt: skip
     return S.save(fig, "M2_flight_durations",
                   "Length of every flight, per mission: straight flights last about "
-                  "40 s, random about 110 s and curved about 230 s.",
-                  str(COVERAGE.relative_to(S.ROOT)), ME)  # fmt: skip
+                  "45 s, random about 120 s and curved about 260 s.",
+                  str(BASE_REPORT.relative_to(S.ROOT)), ME)  # fmt: skip
 
 
 def m2_rates():
-    r = coverage()
-    r["hz"] = (1.0 / r["step_merged_s"]).round().astype(int)
-    t = r.groupby(["mission", "hz"]).size().unstack(fill_value=0).loc[MISSIONS]
+    r = base_report()
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    x = np.arange(len(MISSIONS))
-    cols = {125: "#257de0", 250: "#f47230"}
-    for i, hz in enumerate(sorted(t.columns)):
-        b = ax.bar(x + (i - 0.5) * 0.38, t[hz], 0.36, color=cols.get(hz, S.NEUTRAL),
-                   label=f"{hz} Hz")  # fmt: skip
-        ax.bar_label(b, padding=2, fontsize=9)
-    ax.set_xticks(x, [m.capitalize() for m in MISSIONS])
-    ax.set_xlabel("Mission")
+    bins = np.arange(140, 232, 4)
+    for m in MISSIONS:
+        v = r.loc[r["mission"] == m, "rows_per_s"]
+        ax.hist(v, bins=bins, histtype="step", linewidth=2, color=MISSION_COL[m],
+                label=f"{m.capitalize()} (median {v.median():.0f})")  # fmt: skip
+    ax.set_xlabel("Distinct GPS rows per second of flight")
     ax.set_ylabel("Flights")
-    ax.set_ylim(0, t.to_numpy().max() * 1.18)
-    rows_s = (r["rows_merged"] / r["merged_duration_s"]).mean()
-    ax.set_title("Logging rate of the merged sensor table per flight")
-    ax.legend(title="Most common time step", loc="upper left")
-    S.note(fig, f"Rate = 1 / most common time step between merged rows. Mean over all "
-                f"flights: {rows_s:.0f} rows per second, so time always comes from "
-                f"timestamps, never from row counts.")  # fmt: skip
+    ax.set_title("Logging rate of the base table per flight")
+    ax.legend(loc="upper left", fontsize=8)
+    step = coverage()["step_raw_s"]
+    S.note(fig, f"The raw GPS file logs every {1000 * step.mode()[0]:.0f} ms in all "
+                f"{len(step)} flights but repeats many timestamps; after the repeats are "
+                f"dropped the base table has {r['rows_per_s'].min():.0f}-"
+                f"{r['rows_per_s'].max():.0f} rows per second (mean "
+                f"{r['rows'].sum() / r['duration_s'].sum():.0f}), irregularly spaced. "
+                "Time therefore always comes from timestamps, never from row counts.")  # fmt: skip
     return S.save(fig, "M2_logging_rate",
-                  "Flights log at about 125 or 250 Hz; the rate differs between "
-                  "flights of the same mission.",
-                  str(COVERAGE.relative_to(S.ROOT)), ME)  # fmt: skip
+                  "The GPS logs every 4 ms but repeats timestamps, so flights carry "
+                  "150-220 distinct rows per second, irregularly spaced.",
+                  [str(BASE_REPORT.relative_to(S.ROOT)),
+                   str(COVERAGE.relative_to(S.ROOT))], ME)  # fmt: skip
 
 
 def local_m(lat, lon, lat0, lon0):

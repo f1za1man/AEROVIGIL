@@ -34,6 +34,29 @@ def cusum_alarms(z, valid, t, k, h, refractory_s):
     return np.array(alarms, dtype=int)
 
 
+def cusum_path(z, valid, t, k, h, refractory_s):
+    """The CUSUM statistic at every tick (largest of the two-sided sums) and the alarm
+    ticks; the same rule as cusum_alarms, kept with its trace for plotting."""
+    sp = np.zeros(z.shape[1])
+    sn = np.zeros(z.shape[1])
+    stat = np.zeros(len(z))
+    alarms, skip = [], -np.inf
+    for i in range(len(z)):
+        if not valid[i] or t[i] < skip:
+            sp[:] = 0.0
+            sn[:] = 0.0
+            continue
+        sp = np.maximum(0.0, sp + z[i] - k)
+        sn = np.maximum(0.0, sn - z[i] - k)
+        stat[i] = max(sp.max(), sn.max())
+        if stat[i] > h:
+            alarms.append(i)
+            sp[:] = 0.0
+            sn[:] = 0.0
+            skip = t[i] + refractory_s
+    return stat, alarms
+
+
 def cusum_alarm_counts(z, valid, t, k, hs, refractory_s):
     """Alarm counts for many thresholds in one pass (for calibration)."""
     hs = np.asarray(hs, dtype=float)

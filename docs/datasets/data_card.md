@@ -62,12 +62,15 @@ flight). One parquet file per flight in `data/processed/module03_v2/base/`.
 
 ## 5. Sampling
 
-- Nominal 250 Hz; measured: some flights at about 250 Hz, others at about 125 Hz, on
-  average about **172 rows/s**, with irregular spacing. Never compute time from a row
-  count: use `t_s`.
+- The raw `gps.csv` logs every 4 ms (250 Hz) in all 360 flights, but repeats many
+  timestamps (34% of its rows). After the repeats are dropped, the base table has
+  **153-221 rows per second (mean 182)**, irregularly spaced. (The dataset's Merged CSV,
+  used only by the first version of Module 03, has 125 or 250 Hz and about 172 rows/s.)
+  Never compute time from a row count: use `t_s`.
 - The IMU, barometer, magnetometer and ground-truth streams **drop out** about twice per
-  flight (up to 32 s) while GPS continues: about 8% of rows. These rows are kept with
-  NaN sensors; `aligned_all == 1` marks complete rows.
+  flight (up to 32 s) while GPS continues: 7.6-8.9% of rows per stream, 11.8% of rows
+  miss at least one stream. These rows are kept with NaN sensors; `aligned_all == 1`
+  marks complete rows.
 - **IMU start offset:** real logs open with about 18 dropout rows, so a calculation that
   drops them and restarts its clock runs 0.10-0.12 s (typically 0.116 s) behind `t_s`.
   Every detector here works on the `t_s` clock.

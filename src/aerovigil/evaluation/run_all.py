@@ -179,7 +179,8 @@ def combine(cls, phy, lst):
         q["detected_spread"] = [
             f"sd {s:.3f}" if np.isfinite(s) else "" for s in q["syn_detected_std"]
         ]
-        q["fa_upper_95"] = np.nan  # per-seed bounds do not average; see C_lstm.csv
+        # fa_upper_95 is the mean over seeds of each seed's bound, the same rule as the
+        # classical models (C_lstm.csv has the per-protocol spread)
         parts.append(q)
     if not parts:
         return None

@@ -130,7 +130,7 @@ def m10_clusters():
                 "alarms do not fall into clear types.")  # fmt: skip
     return S.save(fig, "M10_alarm_clusters",
                   "Unsupervised clusters of alarms do not recover the attack families "
-                  "(ARI 0.09-0.16).",
+                  "(ARI 0.06-0.16).",
                   [str(CLUSTERS.relative_to(S.ROOT)), str(KM.relative_to(S.ROOT)),
                    str(SIL.relative_to(S.ROOT))], ME)  # fmt: skip
 

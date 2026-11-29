@@ -1,25 +1,15 @@
-"""Module 05 tests: windows, labels, protocol leakage and metrics."""
+"""Module 05 tests: window statistics and labels, models and metrics (shared by v2).
 
-import sys
-from pathlib import Path
+The v2 protocols are tested in tests/baselines_v2 and tests/evaluation/test_no_leakage.py.
+"""
 
 import numpy as np
-import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
-
-from aerovigil.baselines.datasets import (
-    assemble,
-    balance_classes,  # noqa: E402
-    build_test_sets,
-    stat_columns,
-)
 from aerovigil.baselines.models import (
     build_model,
     evaluate,
-    fit_model,  # noqa: E402
+    fit_model,
     grid,
     score_model,
     tpr_at_fpr,
@@ -27,7 +17,7 @@ from aerovigil.baselines.models import (
 from aerovigil.baselines.windows import (
     STATS,
     label_window,
-    stat_names,  # noqa: E402
+    stat_names,
     summarise_flight,
     window_bounds,
 )
@@ -117,113 +107,6 @@ def test_attack_fraction_per_window():
 )
 def test_label_rule(fraction, expected):
     assert label_window(fraction, 0.5) == expected
-
-
-# ------------------------ protocols and leakage ----------------------------
-def make_tables():
-    rows = []
-    rng = np.random.default_rng(0)
-    for mission in ("curved", "random", "straight"):
-        for split, n_flights in (("train", 4), ("validation", 2), ("test", 2)):
-            for j in range(n_flights):
-                for origin in ("orig", "syn"):
-                    if origin == "syn" and j % 2:
-                        continue
-                    fid = f"{mission}_{split}_{j}" + ("_syn" if origin == "syn" else "")
-                    for w in range(6):
-                        y = 1 if (origin == "syn" or (j % 2 and w > 2)) else 0
-                        rows.append(
-                            {
-                                "flight_id": fid,
-                                "source_flight_id": f"{mission}_{split}_{j}",
-                                "origin": origin,
-                                "split": split,
-                                "mission_type": mission,
-                                "attack_type": (
-                                    "linear_drift" if origin == "syn" else "original"
-                                ),
-                                "velocity_mode": (
-                                    ["consistent", "position_only"][j % 2]
-                                    if origin == "syn"
-                                    else "na"
-                                ),
-                                "y": y,
-                                "ambiguous": False,
-                                "a__mean": rng.normal(y, 1),
-                            }
-                        )
-    df = pd.DataFrame(rows)
-    return df[df.origin == "orig"].reset_index(drop=True), df[
-        df.origin == "syn"
-    ].reset_index(drop=True)
-
-
-def test_seen_protocol_is_flight_disjoint():
-    orig, syn = make_tables()
-    d = assemble(orig, syn, None, ("orig", "syn"))
-    ids = {k: set(d[k]["flight_id"]) for k in ("train", "val", "test_orig", "test_syn")}
-    assert not ids["train"] & ids["val"] and not ids["train"] & ids["test_orig"]
-    assert not ids["val"] & ids["test_orig"] and not ids["train"] & ids["test_syn"]
-    assert set(d["train"]["split"]) == {"train"} and set(d["val"]["split"]) == {
-        "validation"
-    }
-    # a synthetic flight never lands in a different split from its source flight
-    assert set(d["test_syn"]["split"]) == {"test"}
-
-
-def test_unseen_mission_protocol_never_trains_on_the_held_out_type():
-    orig, syn = make_tables()
-    for held in ("curved", "random", "straight"):
-        d = assemble(orig, syn, held, ("orig", "syn"))
-        assert held not in set(d["train"]["mission_type"]) | set(
-            d["val"]["mission_type"]
-        )
-        assert (
-            set(d["test_orig"]["mission_type"])
-            == {held}
-            == set(d["test_syn"]["mission_type"])
-        )
-
-
-def test_orig_only_training_excludes_synthetic_windows_but_tests_keep_them():
-    orig, syn = make_tables()
-    d = assemble(orig, syn, None, ("orig",))
-    assert set(d["train"]["origin"]) == {"orig"} and len(d["test_syn"]) > 0
-    with pytest.raises(ValueError):
-        assemble(orig, syn, None, ("syn",))
-
-
-def test_ambiguous_windows_are_removed_everywhere():
-    orig, syn = make_tables()
-    orig.loc[orig.index[::7], "ambiguous"] = True
-    d = assemble(orig, syn, None, ("orig", "syn"))
-    for k in d:
-        assert not d[k]["ambiguous"].any()
-
-
-def test_balancing_equalises_classes_and_is_seeded():
-    orig, syn = make_tables()
-    df = pd.concat([orig, syn], ignore_index=True)
-    b1, b2 = balance_classes(df, 1), balance_classes(df, 1)
-    assert (b1["y"] == 1).sum() == (b1["y"] == 0).sum()
-    pd.testing.assert_frame_equal(b1, b2)
-
-
-def test_test_sets_share_one_normal_pool():
-    orig, syn = make_tables()
-    d = assemble(orig, syn, None, ("orig", "syn"))
-    sets = build_test_sets(d["test_orig"], d["test_syn"])
-    assert {"orig_test", "syn_all", "syn:consistent", "syn:position_only"} <= set(sets)
-    neg = (d["test_orig"]["y"] == 0).sum()
-    assert (sets["syn_all"]["y"] == 0).sum() == neg
-    assert (sets["syn:consistent"]["y"] == 1).sum() + (
-        sets["syn:position_only"]["y"] == 1
-    ).sum() == (sets["syn_all"]["y"] == 1).sum()
-
-
-def test_stat_columns_only_contain_summary_features():
-    orig, _ = make_tables()
-    assert stat_columns(orig) == ["a__mean"]
 
 
 # ------------------------------- metrics ------------------------------------

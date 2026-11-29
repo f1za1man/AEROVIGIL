@@ -13,8 +13,8 @@ Differences below 1e-9 (absolute) count as floating-point round-off. Calibration
 none of them may be replaced without the owner seeing old and new.
 
 Usage:
-    python src\aerovigil\evaluation\compare_trees.py D:\AeroVigil_stepJ
-    python src\aerovigil\evaluation\compare_trees.py D:\AeroVigil_stepJ --out report.csv
+    python src\aerovigil\evaluation\compare_trees.py <folder of the clean rebuild>
+    python src\aerovigil\evaluation\compare_trees.py <folder> --out report.csv
 """
 
 import argparse

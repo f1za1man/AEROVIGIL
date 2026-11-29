@@ -57,6 +57,8 @@ def main():
     ok_all = True
     for f in files:
         g = pd.read_parquet(resolve(cfg["paths"]["cleaned_dir"]) / f)
+        if "aligned_all" in g.columns:  # Module 03 v2: drop the IMU dropout rows
+            g = g[g["aligned_all"].to_numpy() == 1].reset_index(drop=True)
         seg = prepare_ticks(g, cols, fcfg, conv, scale_t)[0]
         i = seg["init"]
         p0 = np.diag([fcfg["p0_pos"] ** 2, fcfg["p0_vel"] ** 2, fcfg["p0_bias"] ** 2])

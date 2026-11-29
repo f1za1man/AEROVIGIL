@@ -9,7 +9,7 @@ test suite does).
                                and seed (all_models_v2.py)
     aerovigil-m7-lstm          Module 07 / Step C: each LSTM job (lstm_protocols.py)
     aerovigil-m8-hardening     Step D: hardened random forest and supervised LSTM
-    aerovigil-module07*        the older Module 07 scripts (train_models, tune_lstm)
+    aerovigil-module07*        runs of the removed Module 07 v1 scripts (Git history)
 
 `python -m aerovigil.tracking --backfill` logs the results the project already saved
 (Step C per-seed tables, Step D hardening table) as runs tagged source=saved, so the

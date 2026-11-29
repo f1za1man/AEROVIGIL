@@ -1,18 +1,7 @@
 # AEROVIGIL Module 04 - synthetic GPS-spoofing attack generator.
 # All attacks are injected into LOGS ONLY. No radio signal is ever generated.
-# One command regenerates everything:
-#   python src\aerovigil\attacks\generate_attacks.py
-
-paths:
-  preprocessing_config: configs/preprocessing/preprocessing.yaml
-  clean_flights_dir: data/processed/module03/cleaned
-  cleaning_report: data/processed/module03/cleaning_report.csv
-  flight_splits: data/interim/module03/flight_splits.csv
-  output_dir: data/processed/module04
-
-columns:
-  attack_enabled: attack_enabled # duplicate of attack_label in the dataset
-  gps_speed: velocity            # horizontal GPS speed = hypot(velocity_north, velocity_east)
+# One command regenerates everything (inputs and outputs are set in the script):
+#   python src\aerovigil\attacks\generate_v2.py
 
 random_seed: 42
 draws_per_type: 1                     # attacked copies per clean flight and type

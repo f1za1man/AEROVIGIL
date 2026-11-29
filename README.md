@@ -65,7 +65,8 @@ calibrated on clean training flights only, with time taken from the log timestam
 
 PX4 SITL + Gazebo UAV GPS-spoofing dataset by Anthony Finn
 (<https://github.com/anthony-finn/UAV-GPS-Spoofing-Dataset>): 360 flights (216 attacked,
-144 normal) over three missions (curved, random, straight), logged at about 125–250 Hz.
+144 normal) over three missions (curved, random, straight); GPS logged every 4 ms with
+repeated timestamps, about 150–220 distinct rows per second.
 Flights are split by flight (seed 42): 252 train, 54 validation, 54 test; a synthetic
 attack always stays in the split of the flight it was made from.
 
@@ -86,11 +87,13 @@ All numbers are on held-out test flights. Full tables: `reports/tables/`.
 | Fused (Kalman + velocity) | 100% | 0.2 s | 58% | 1.3 | 1.7 | 5%, 44 m |
 | Random forest | 100% | 1.6 s | 91% | 0.8 | **22.0** | **95%, 5 m** |
 | LSTM autoencoder | 100% | 2.7 s | 72% | 1.3 | 3.5 | 5%, 43 m |
-| Supervised LSTM | 100% | 2.6 s | 79% | 1.1 | 8.8 | 34%, 37 m |
+| Supervised LSTM | 100% | 2.6 s | 79% | 1.1 | 8.8* | 34%, 37 m |
 
 "Seen" false alarms rest on 0.75 h of normal test flight (wide bounds); cross-validated
 over all 144 normal flights (5.25 h) every detector stays at 0–1.33 per hour. Learned
-models are the mean of 5 seeds.
+models are the mean of 5 seeds. *The supervised LSTM's unseen-mission rate depends
+on the seed: 2.3-3.4 per hour for three seeds, 15.6 and 19.6 for the other two (all
+on the held-out random mission).
 
 ![Stealth Frontier](reports/figures/final/M8_stealth_frontier.png)
 
@@ -181,11 +184,19 @@ Training runs are tracked with MLflow in `mlflow.db`:
 - **Hardening is a trade.** Retraining on the attacks that got through helps the learned
   models at slow drift speeds but costs extra false alarms, and a fresh attacker search
   still gets past the supervised LSTM at 1-2 m/s.
-- **Label caveats.** 41 synthetic attacks never move the GPS more than 2 m but still
-  count as attacks; an abrupt jump cannot be velocity-consistent, so in that mode it
-  keeps a short eased switch-on; the Kalman test's ~10% "detection" of very slow drifts
-  (0.05-0.5 m/s) is two flights alarming at the same moment whatever the speed, so it
-  is chance, not detection.
+- **Label caveats.** 86 synthetic attacks (41 position-only, 45 velocity-consistent,
+  mostly low-amplitude wander) never move the GPS more than 2 m but still count as
+  attacks; 4 exponential ramps (2 draws, in both velocity modes) reach the 500 m cap,
+  which they approach smoothly; an abrupt jump cannot be velocity-consistent, so in that
+  mode it keeps a short eased switch-on; the Kalman test's ~10% "detection" of very slow
+  drifts (0.05-0.5 m/s) is two flights alarming at the same moment whatever the speed,
+  so it is chance, not detection (CUSUM's few catches of the drift sweep are the same
+  kind of chance alarm).
+- **Earlier switch-on overshoot.** The first version of the synthetic attacks started
+  a velocity-consistent drift with a 69% velocity overshoot, which made slow drifts look
+  detectable to the Kalman test; it was removed (the "warp" onset), and every result
+  here uses the corrected attacks
+  (`reports/figures/final/M4_onset_old_vs_new.png`, `M8_oracle_selftest.png`).
 
 ## Ethics
 

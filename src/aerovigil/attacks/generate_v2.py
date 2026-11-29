@@ -5,7 +5,7 @@ attack (same seed and sampler as Module 04 v1) and writes two copies, position_o
 and consistent, with identical parameters and timing. Test flights also get the
 7-rate drift sweep (consistent only). See inject_v2.py for what changed against v1.
 
-Needs configs/attacks/attacks.yaml, the Module 04 v1 profiles.py / sampler.py and the
+Needs configs/attacks/attacks.yaml, the shared profiles.py / sampler.py and the
 Module 03 v2 base. Writes data/processed/module04_v2/base/<id>.parquet and
 data/interim/module04_v2/attack_manifest_v2.csv.
 

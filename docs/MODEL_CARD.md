@@ -54,11 +54,13 @@ real-flight validation. No model here has seen a real drone or a real GNSS signa
 | Consistency | 100% | 0.3 s | 23% | 0.0 | 0.2 | 0.19 |
 | Random forest | 100% | 1.6 s | 91% | 0.8 | 22.0 | 0.19 |
 | LSTM autoencoder | 100% | 2.7 s | 72% | 1.3 | 3.5 | 0.38 |
-| Supervised LSTM | 100% | 2.6 s | 79% | 1.1 | 8.8 | 0.19 |
+| Supervised LSTM | 100% | 2.6 s | 79% | 1.1 | 8.8* | 0.19 |
 
 Source: `reports/tables/C_all_detectors.csv`. "Seen" rates rest on 45 minutes of normal
 flight and have wide 95% bounds; the cross-validated column (all 144 normal flights) is
-the one to quote.
+the one to quote. *Mean of 5 seeds that disagree: 2.3-3.4 per hour for three seeds,
+15.6 and 19.6 for the other two, all from the held-out random mission (those two
+seeds alarm on 39 and 42 of its 72 normal flights).
 
 ## 5. The attacker it cannot detect
 

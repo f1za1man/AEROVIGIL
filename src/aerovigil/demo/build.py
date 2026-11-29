@@ -47,7 +47,7 @@ from aerovigil.explain import reasons as R
 from aerovigil.explain.attribution import Explainer
 from aerovigil.explain.run import ae_clean_error
 from aerovigil.fusion.fuse import velocity_z
-from aerovigil.kalman.plot_filter import cusum_path
+from aerovigil.kalman.detectors import cusum_path
 from aerovigil.stealth import detectors as D
 
 OUT = D.ROOT / "data" / "processed" / "demo"

@@ -50,6 +50,11 @@ def prepare_ticks(g, cols, fcfg, conv, scale):
 
     Each tick carries the mean world-frame acceleration of the IMU rows since the
     previous tick (the filter input) and the latest GPS and barometer values."""
+    if "aligned_all" in g.columns and not (g["aligned_all"].to_numpy() == 1).all():
+        # the running sum below would carry a NaN from one dropout row to the end
+        raise ValueError(
+            "drop the IMU / barometer dropout rows (aligned_all != 1) first"
+        )
     d = flight_arrays(g, cols, scale)
     t = d["t"]
     if conv is not None:

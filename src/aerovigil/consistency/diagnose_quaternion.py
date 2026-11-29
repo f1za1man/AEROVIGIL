@@ -34,8 +34,13 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from aerovigil.consistency.diagnose_tilt import MAX_ACCEL, MIN_SPEED, load, smooth
 from aerovigil.kalman.imu import G, all_conventions, conv_name, world_accel
+from aerovigil.lstm.build_sequences_v2 import BASE_REPORT, ROOT, SPLITS
+
+M03_BASE = ROOT / "data" / "processed" / "module03_v2" / "base"
+MIN_SPEED = 2.0  # m/s: fast enough for the attitude to show the cruise tilt
+MAX_ACCEL = 0.5  # m/s^2: not speeding up or slowing down hard
+SMOOTH_S = 2.0  # centred smoothing window, in seconds of flight
 
 # name: which of the four stored columns holds (x, y, z, w)
 ORDERS = {
@@ -44,6 +49,31 @@ ORDERS = {
 }
 COLUMNS = ["orientation_x", "orientation_y", "orientation_z", "orientation_w"]
 PLAUSIBLE_TILT_DEG = 35.0
+
+
+def smooth(v, t, seconds=SMOOTH_S):
+    """Centred moving mean over `seconds` of flight time (from t_s, not row counts)."""
+    idx = pd.to_timedelta(np.asarray(t, float), unit="s")
+    roll = pd.Series(np.asarray(v, float), index=idx).rolling(
+        pd.Timedelta(seconds=seconds), min_periods=1, center=True
+    )
+    return roll.mean().to_numpy()
+
+
+def load(limit):
+    """Clean training flights, a few per mission."""
+    rep = pd.read_csv(BASE_REPORT).sort_values("flight_id")
+    splits = pd.read_csv(SPLITS).set_index("flight_id")["split"].to_dict()
+    rep = rep[(rep["attacked"] == 0) & (rep["flight_id"].map(splits) == "train")]
+    per = -(-limit // max(rep["mission"].nunique(), 1))
+    rep = rep.groupby("mission", group_keys=False).head(per).head(limit)
+    out = []
+    for _, r in rep.iterrows():
+        g = pd.read_parquet(M03_BASE / r["file"])
+        out.append(g[g["aligned_all"].to_numpy() == 1].reset_index(drop=True))
+    if not out:
+        raise SystemExit("No clean training flights found.")
+    return out
 
 
 def quaternion(g, order):
@@ -64,7 +94,7 @@ def steady_rows(g):
         g["velocity_north"].to_numpy(float), g["velocity_east"].to_numpy(float)
     )
     t = g["t_s"].to_numpy(float)
-    accel = np.gradient(smooth(speed), t)
+    accel = np.gradient(smooth(speed, t), t)
     return (speed > MIN_SPEED) & (np.abs(accel) < MAX_ACCEL) & np.isfinite(speed)
 
 
@@ -73,7 +103,7 @@ def gps_accel(g):
     t = g["t_s"].to_numpy(float)
     out = []
     for col in ("velocity_east", "velocity_north", "velocity_up"):
-        out.append(np.gradient(smooth(g[col].to_numpy(float)), t))
+        out.append(np.gradient(smooth(g[col].to_numpy(float), t), t))
     return np.column_stack(out)
 
 
@@ -122,7 +152,12 @@ def accel_table(flights):
                 "median_vert_bias_mps2": float(np.nanmedian(v)),
             })  # fmt: skip
     out = pd.DataFrame(rows)
-    return out.sort_values("median_horiz_error_mps2").reset_index(drop=True)
+    # horizontal errors within 0.01 m/s^2 are a tie (frames that differ only in the
+    # vertical axis); the vertical bias, which gravity makes large if wrong, decides
+    key = out.assign(h=out["median_horiz_error_mps2"].round(2),
+                     v=out["median_vert_bias_mps2"].abs())  # fmt: skip
+    order = key.sort_values(["h", "v"]).index
+    return out.loc[order].reset_index(drop=True)
 
 
 def run(limit=6):
@@ -130,7 +165,7 @@ def run(limit=6):
     print("=" * 78)
     print("AEROVIGIL DIAGNOSTIC: quaternion component order and IMU convention")
     print("=" * 78)
-    print(f"Clean test flights {len(flights)}   gravity constant {G:g} m/s^2\n")
+    print(f"Clean training flights {len(flights)}   gravity constant {G:g} m/s^2\n")
     tilts = tilt_table(flights)
     print("TILT DISTRIBUTION per component order")
     print("  a multirotor cruises at roughly 5 to 25 degrees and is never inverted")

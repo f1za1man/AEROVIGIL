@@ -1,0 +1,14 @@
+# Demo dashboard look (app/app.py): dark, teal accent, like a drone ground station.
+[theme]
+base = "dark"
+primaryColor = "#2ee6a6"
+backgroundColor = "#141b1e"
+secondaryBackgroundColor = "#1f292d"
+textColor = "#e9f1f2"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

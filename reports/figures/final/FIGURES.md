@@ -60,7 +60,7 @@ detector keeps one colour in every figure.
 | [M11_size_latency.png](M11_size_latency.png) | Model size, time per window and detection before and after ONNX export and int8 quantization: the LSTMs shrink 2.5x with the same detections. | `reports/tables/F_edge_models.csv` | `src/aerovigil/figures/edge_figs.py` |
 | [M12_fallback_error.png](M12_fallback_error.png) | Position error with and without the dead-reckoning fallback after an alarm: the fallback helps for about 15-20 s, then drifts. | `data/processed/mitigation/curves.npz`<br>`data/processed/mitigation/choice.txt` | `src/aerovigil/figures/fallback_figs.py` |
 | [M12_within_limits.png](M12_within_limits.png) | Share of dead-reckoning runs still within 10 m and 25 m of the truth over time (median 20 s and 30 s). | `data/processed/mitigation/coast_runs.csv` | `src/aerovigil/figures/fallback_figs.py` |
-| [M13_dashboard.png](M13_dashboard.png) | The offline demo dashboard (default view): flight, attack and detector controls, the path and offset, the detector comparison, the out-drift grid, the signal charts and the alarm explanation. | `data/processed/demo/*.parquet`<br>`app/app.py` | `src/aerovigil/figures/demo_figs.py` |
+| [M13_dashboard.png](M13_dashboard.png) | The offline demo dashboard (default view, the live mission replay of a real attack): the drone and where the spoofed GPS puts it, the eight detectors with their alarm levels, gauges, timeline, the GPS offset and the reasons for the first alarm. | `data/processed/demo/*.parquet`<br>`app/app.py` | `src/aerovigil/figures/demo_figs.py` |
 
 ## Earlier figures and what replaces them
 

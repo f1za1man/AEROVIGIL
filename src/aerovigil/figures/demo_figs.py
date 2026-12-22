@@ -1,10 +1,10 @@
 """Step K, plan M13: screenshots of the offline demo dashboard.
 
 Starts the Streamlit app headless on a spare port, opens it in headless Microsoft Edge
-over the DevTools protocol, waits until the last section (the alarm explanation) has
-drawn and the app has stopped running, at least 25 s and at most 120 s (Edge's own
---virtual-time-budget screenshot catches the page half-drawn), and saves a full-page
-PNG of the default view. Skipped, with a message, where Edge, the websockets package or
+over the DevTools protocol, waits until the live-mission replay (an animation in a
+frame) is on the page and the app has stopped running, at least 25 s and at most 120 s
+(Edge's own --virtual-time-budget screenshot catches the page half-drawn), and saves a
+PNG of the default view: the first story, played for about 25 s. Skipped, with a message, where Edge, the websockets package or
 the demo data (data/processed/demo, built by `.\\make.ps1 demo-data`) is missing. The
 owner records the video separately.
 """
@@ -29,8 +29,8 @@ DATA = S.ROOT / "data" / "processed" / "demo" / "scenarios.parquet"
 EDGE = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")]  # fmt: skip
 APP_PORT, CDP_PORT = 8599, 9339
-WIDTH, HEIGHT, WAIT_S, MAX_WAIT_S = 1500, 4200, 25.0, 120.0
-DONE_TEXT = "GPS SPOOFING ALARM at"  # the explanation, drawn last
+WIDTH, HEIGHT, WAIT_S, MAX_WAIT_S = 1600, 1300, 25.0, 120.0
+DONE_TEXT = "Live mission"  # the first tab; the replay itself is in a frame
 
 
 def edge():
@@ -68,6 +68,7 @@ async def capture(ws_url, url, out):
         await asyncio.sleep(WAIT_S)
         check = (
             f"document.body.innerText.includes({json.dumps(DONE_TEXT)}) && "
+            "!!document.querySelector('iframe') && "
             "!document.querySelector('[data-testid=\"stStatusWidget\"]')"
         )
         waited = WAIT_S
@@ -125,10 +126,11 @@ def m13_dashboard():
                     p.kill()
         shutil.rmtree(profile, ignore_errors=True)
     S.REGISTRY.append({"file": out.name,
-                       "caption": "The offline demo dashboard (default view): flight, "
-                                  "attack and detector controls, the path and offset, "
-                                  "the detector comparison, the out-drift grid, the "
-                                  "signal charts and the alarm explanation.",
+                       "caption": "The offline demo dashboard (default view, the live "
+                                  "mission replay of a real attack): the drone and where "
+                                  "the spoofed GPS puts it, the eight detectors with "
+                                  "their alarm levels, gauges, timeline, the GPS offset "
+                                  "and the reasons for the first alarm.",
                        "data": ["data/processed/demo/*.parquet", "app/app.py"],
                        "script": ME})  # fmt: skip
     print(f"  {out.name}", flush=True)

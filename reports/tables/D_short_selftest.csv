@@ -1,0 +1,5 @@
+check,detector,compared,agreement,only_here,only_ablation,late_only,ok
+attacked test flights detected,rf2_seen,1215,1.0,0,0,61,True
+attacked test flights detected,rf2_unseen,1215,1.0,0,0,127,True
+clean flights: alarm count equal,rf2_seen,105,1.0,8,8,0,True
+clean flights: alarm count equal,rf2_unseen,720,1.0,22,22,0,True

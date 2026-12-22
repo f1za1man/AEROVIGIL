@@ -53,6 +53,7 @@ from aerovigil.stealth import detectors as D
 OUT = D.ROOT / "data" / "processed" / "demo"
 SERIES = OUT / "series"
 PARTS = OUT / "parts"
+TELEMETRY = OUT / "telemetry"
 FLIGHTS_PER_MISSION = 2
 RATES = (0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0)
 JUMPS_M = (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
@@ -302,7 +303,30 @@ def build(limit=None):
                 print(f"  {n}/{len(todo)}  [{time.time() - started:.0f} s, "
                       f"~{rate * (len(todo) - n) / 60:.0f} min left]", flush=True)  # fmt: skip
     consolidate()
+    telemetry(limit)
     print(f"Done in {(time.time() - started) / 60:.1f} min -> {OUT}")
+
+
+def telemetry(limit=None):
+    """The drone's true altitude (above sea level: the logs start and end in level
+    cruise, about 538 m, so there is no take-off height to show) and ground speed,
+    5 per second, for each demo flight (the dashboard's gauges). Short sensor dropouts
+    are filled in time. Small; rebuilt only when missing."""
+    TELEMETRY.mkdir(parents=True, exist_ok=True)
+    flights = {m["flight_no"]: m["base_path"] for _, m in jobs(limit)}
+    for no, path in flights.items():
+        out = TELEMETRY / f"f{no}.parquet"
+        if out.is_file():
+            continue
+        g = pd.read_parquet(path)
+        t = g["t_s"].to_numpy(float)
+        keep = np.unique(np.searchsorted(t, np.arange(t[0], t[-1], 1.0 / HZ)))
+        alt = g["gt_altitude"].fillna(g["altitude"])
+        speed = np.hypot(g["gt_velocity_east"], g["gt_velocity_north"])
+        frame = pd.DataFrame({"t": t, "altitude_m": alt, "speed_mps": speed})
+        frame = frame.set_index("t").interpolate(method="index", limit_direction="both")
+        frame = frame.iloc[keep].reset_index()
+        D.atomic_write(out, lambda p: frame.to_parquet(p))
 
 
 def consolidate():

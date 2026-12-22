@@ -33,6 +33,7 @@ def by_label(widgets, label):
 def test_opens_with_charts_table_and_explanation():
     at = new()
     assert at.title[0].value.startswith("AEROVIGIL")
+    assert len(at.tabs) == 3
     assert len(at.dataframe) >= 1
     assert len(at.metric) == 5
 
@@ -55,6 +56,8 @@ def test_out_drift_slider_and_modes_change_the_result():
     scen = pd.read_parquet(DATA)
     rates = sorted(scen.loc[scen["attack_type"] == "linear_drift", "strength"].unique())
     at = new()
+    by_label(at.sidebar.selectbox, "Flight").select_index(0)  # a flight we attack
+    run(at)
     attack = by_label(at.sidebar.selectbox, "Attack")
     attack.select_index(attack.options.index("Linear drift"))
     run(at)
@@ -80,3 +83,17 @@ def test_explanation_picker_and_detector_filter():
     at.sidebar.multiselect[0].set_value(["kalman", "random_forest"])
     run(at)
     assert len(at.dataframe[0].value) == 2
+
+
+def test_every_story_renders_and_sets_the_controls():
+    at = new()
+    story = by_label(at.sidebar.selectbox, "Pick a story")
+    for k, name in enumerate(story.options[:-1]):  # the last one is "build your own"
+        by_label(at.sidebar.selectbox, "Pick a story").select_index(k)
+        run(at)
+        assert by_label(at.sidebar.selectbox, "Pick a story").value == name
+    by_label(at.sidebar.selectbox, "Pick a story").select_index(0)
+    run(at)
+    by_label(at.sidebar.selectbox, "Flight").select_index(1)  # touching a control
+    run(at)
+    assert by_label(at.sidebar.selectbox, "Pick a story").value.startswith("Build")

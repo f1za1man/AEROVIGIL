@@ -53,16 +53,20 @@ def imu_columns(features):
     return [f for f in features if f.startswith(IMU_PREFIX)]
 
 
-def flight_windows(g, features, info, attack_overlap_only=False):
-    """Summary statistics plus the measured phase of every kept window."""
+def flight_windows(g, features, info, attack_overlap_only=False, seconds=None,
+                   step=None):  # fmt: skip
+    """Summary statistics plus the measured phase of every kept window.
+
+    seconds / step override the window length and hop (default: this module's
+    SECONDS and STEP_S, which the ablations patch)."""
     t = g["t_s"].to_numpy(float)
     stats, meta, dropped = summarise_flight(
         g[features].to_numpy(float),
         t,
         g["attack_label"].to_numpy(float),
         g["after_gap"].to_numpy(bool),
-        SECONDS,
-        STEP_S,
+        SECONDS if seconds is None else seconds,
+        STEP_S if step is None else step,
     )
     if not meta:
         return None, dropped

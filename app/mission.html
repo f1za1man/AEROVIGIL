@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AEROVIGIL live mission</title>
+<style>
+  :root {
+    --bg: #151d20; --panel: #1f292d; --panel-2: #243237; --line: #33444a;
+    --text: #e9f1f2; --muted: #93a8ad; --teal: #2ee6a6; --orange: #ff8a4c;
+    --red: #ff4d5e; --amber: #ffc048; --grey: #6f8287;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  .wrap { display: grid; grid-template-columns: 262px minmax(0, 1fr) 262px;
+    gap: 12px; padding: 2px 2px 8px; }
+  .card { background: linear-gradient(165deg, #243237 0%, #1b2528 100%);
+    border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+  .muted { color: var(--muted); }
+  h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; }
+
+  /* header */
+  header { grid-column: 1 / 4; display: flex; align-items: center; gap: 18px;
+    padding: 12px 18px; }
+  .badge { font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+  #title { font-size: 22px; font-weight: 700; }
+  #subtitle { font-size: 14px; color: var(--orange); margin-top: 2px; }
+  #status { margin-left: auto; display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 14px;
+    letter-spacing: .04em; border: 1px solid var(--line); background: #1a2427;
+    transition: background .3s, border-color .3s; white-space: nowrap; }
+  #status .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--teal);
+    box-shadow: 0 0 12px var(--teal); }
+  #status.attack { border-color: var(--orange); }
+  #status.attack .dot { background: var(--orange); box-shadow: 0 0 12px var(--orange); }
+  #status.alarm { border-color: var(--red); background: #3a1d22; }
+  #status.alarm .dot { background: var(--red); box-shadow: 0 0 14px var(--red);
+    animation: blink 0.8s infinite; }
+  #status.false { border-color: var(--amber); }
+  #status.false .dot { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* guards */
+  .guards { padding: 14px 12px; }
+  .grp { margin: 10px 4px 6px; font-size: 11px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted); }
+  .guard { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: center;
+    padding: 6px 8px; border-radius: 12px; border: 1px solid transparent;
+    transition: background .3s, border-color .3s; cursor: default; }
+  .guard + .guard { margin-top: 3px; }
+  .guard .nm { font-size: 13px; font-weight: 600; line-height: 1.15; }
+  .guard .st { font-size: 11px; margin-top: 2px; color: var(--muted); }
+  .guard.alarm { background: rgba(255, 77, 94, .12); border-color: rgba(255, 77, 94, .5); }
+  .guard.alarm .st { color: var(--red); font-weight: 700; }
+  .guard.false .st { color: var(--amber); font-weight: 700; }
+  .guard.sus .st { color: var(--amber); }
+  .guard.missed .st { color: var(--grey); }
+  .guard.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { background: rgba(255, 77, 94, .55); } 100% {} }
+
+  /* map */
+  .mapcard { position: relative; overflow: hidden; min-height: 560px; padding: 0; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    border-radius: 18px; }
+  #banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    padding: 9px 18px; border-radius: 12px; font-weight: 700; font-size: 14px;
+    background: rgba(20, 30, 33, .88); border: 1px solid var(--line); text-align: center;
+    max-width: 82%; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+  #banner small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  #banner.ok { border-color: rgba(46, 230, 166, .6); color: var(--teal); }
+  #banner.attack { border-color: var(--orange); color: var(--orange); }
+  #banner.alarm { border-color: var(--red); color: #fff; background: rgba(120, 22, 34, .92); }
+  #banner.false { border-color: var(--amber); color: var(--amber); }
+  #banner.done { border-color: var(--line); color: var(--text); }
+  .legend { position: absolute; right: 14px; bottom: 12px; display: flex; gap: 14px;
+    font-size: 12px; background: rgba(20, 30, 33, .8); padding: 6px 10px;
+    border-radius: 10px; border: 1px solid var(--line); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+  /* gauges */
+  .gauges { padding: 14px; display: flex; flex-direction: column; }
+  .ggrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 4px; }
+  .gauge { text-align: center; }
+  .gauge svg { width: 112px; height: 112px; }
+  .gauge .val { font-size: 22px; font-weight: 700; fill: var(--text); }
+  .gauge .unit { font-size: 11px; fill: var(--muted); }
+  .gauge .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-top: -4px; }
+  .facts { margin-top: 10px; font-size: 12.5px; color: var(--muted); display: grid;
+    gap: 3px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .facts b { color: var(--text); font-weight: 600; }
+  #story { margin-top: 10px; font-size: 13px; line-height: 1.45; border-top: 1px solid
+    var(--line); padding-top: 10px; }
+
+  /* timeline */
+  .timeline { grid-column: 1 / 4; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; }
+  button { background: #2a393e; color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+    font-family: inherit; }
+  button:hover { border-color: var(--teal); }
+  button.on { background: var(--teal); color: #10201a; border-color: var(--teal);
+    font-weight: 700; }
+  #play { width: 92px; font-weight: 700; }
+  .speeds { display: flex; gap: 4px; }
+  .speeds button { padding: 7px 9px; }
+  #scrub { flex: 1; height: 38px; cursor: pointer; }
+  #clock { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted);
+    min-width: 108px; text-align: right; }
+
+  /* bottom */
+  .bottom { grid-column: 1 / 4; display: grid; grid-template-columns: minmax(0, 5fr)
+    minmax(0, 4fr) minmax(0, 4fr); gap: 12px; }
+  .why { padding: 12px 14px; height: 230px; overflow-y: auto; font-size: 12.5px;
+    line-height: 1.45; }
+  .why .who { color: #ff9aa5; font-weight: 700; margin-bottom: 4px; }
+  .why ol { margin: 6px 0 0; padding-left: 18px; }
+  .why li { margin-bottom: 4px; }
+  .why .wait { color: var(--muted); }
+  .strip { padding: 12px 14px 8px; height: 230px; }
+  #chart { width: 100%; height: 182px; display: block; }
+  .log { padding: 12px 14px; height: 230px; overflow-y: auto; }
+  #events { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  #events li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 5px 0;
+    border-bottom: 1px dashed rgba(255, 255, 255, .07); }
+  #events li .tm { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #events li.new { animation: fadein .6s ease-out; }
+  #events li.alarm .tx { color: #ff9aa5; }
+  #events li.attack .tx { color: var(--orange); }
+  #events li.why .tx { color: var(--text); font-style: italic; }
+  #events li.false .tx { color: var(--amber); }
+  #events li.good .tx { color: var(--teal); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-6px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <div>
+      <div class="badge">LIVE MISSION REPLAY</div>
+      <div id="title"></div>
+      <div id="subtitle"></div>
+    </div>
+    <div id="status"><span class="dot"></span><span id="statustext"></span></div>
+  </header>
+
+  <aside class="card guards">
+    <h3>Guards watching the GPS</h3>
+    <div class="grp">Physics checks</div>
+    <div id="g-physics"></div>
+    <div class="grp">AI models (learned)</div>
+    <div id="g-ai"></div>
+  </aside>
+
+  <main class="card mapcard">
+    <canvas id="map"></canvas>
+    <div id="banner"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--teal)"></i>Real drone</span>
+      <span><i class="sw" style="border:2px dashed var(--orange)"></i>Where GPS says it is</span>
+      <span><i class="sw" style="background:var(--red)"></i>Alarm</span>
+    </div>
+  </main>
+
+  <aside class="card gauges">
+    <h3>Flight data</h3>
+    <div class="ggrid">
+      <div class="gauge" id="gg-lie"></div>
+      <div class="gauge" id="gg-threat"></div>
+      <div class="gauge" id="gg-speed"></div>
+      <div class="gauge" id="gg-guards"></div>
+    </div>
+    <div class="facts">
+      <span>Altitude <b id="alt"></b></span>
+      <span>Heading <b id="hdg"></b></span>
+    </div>
+    <div id="story"></div>
+  </aside>
+
+  <section class="card timeline">
+    <button id="play">Pause</button>
+    <button id="restart" title="Start again">Restart</button>
+    <button id="jump" title="Jump to 3 s before the attack">Jump to attack</button>
+    <div class="speeds" id="speeds"></div>
+    <canvas id="scrub" title="Click or drag to move in time"></canvas>
+    <div id="clock"></div>
+  </section>
+
+  <div class="bottom">
+    <section class="card strip">
+      <h3>How far the GPS is lying (metres)</h3>
+      <canvas id="chart"></canvas>
+    </section>
+    <section class="card log">
+      <h3>What is happening</h3>
+      <ul id="events"></ul>
+    </section>
+    <section class="card why">
+      <h3>Why did it raise the alarm?</h3>
+      <div id="why"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+const P = __PAYLOAD__;
+const C = { teal: "#2ee6a6", orange: "#ff8a4c", red: "#ff4d5e", amber: "#ffc048",
+            grey: "#6f8287", text: "#e9f1f2", muted: "#93a8ad", line: "#33444a" };
+const $ = (id) => document.getElementById(id);
+const path = P.path, N = path.t.length;
+const T0 = path.t[0], T1 = path.t[N - 1];
+const SPEEDS = [1, 2, 4, 8, 16];
+const HAS_ATTACK = P.attacked && P.start !== null;
+
+// ---------------------------------------------------------------- helpers --
+function idxAt(arr, t) {               // last index with arr[i] <= t
+  if (!arr.length || t <= arr[0]) return 0;
+  let lo = 0, hi = arr.length - 1;
+  if (t >= arr[hi]) return hi;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m; else hi = m; }
+  return lo;
+}
+function at(arr, t) {                  // linear interpolation on the path clock
+  const i = idxAt(path.t, t);
+  if (i >= N - 1) return arr[N - 1] ?? 0;
+  const t0 = path.t[i], t1 = path.t[i + 1];
+  const f = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 0;
+  const a = arr[i] ?? 0, b = arr[i + 1] ?? a;
+  return a + (b - a) * f;
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmtS = (s) => (s < 10 ? s.toFixed(1) : s.toFixed(0)) + " s";
+const after = (s) => (s < 0.05 ? "at once" : "after " + fmtS(s));
+const fmtM = (m) => (m < 10 ? m.toFixed(1) : m.toFixed(0)) + " m";
+const clock = (t) => { const s = Math.max(0, t - T0); const m = Math.floor(s / 60);
+  return m + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+function niceStep(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// heading of the real drone (from its own track, smoothed over about 1 s)
+const HDG = new Array(N).fill(0);
+(function () {
+  let last = Math.PI / 2;
+  for (let i = 0; i < N; i++) {
+    const a = Math.max(0, i - 3), b = Math.min(N - 1, i + 3);
+    const de = path.te[b] - path.te[a], dn = path.tn[b] - path.tn[a];
+    if (Math.hypot(de, dn) > 0.05) last = Math.atan2(dn, de);
+    HDG[i] = last;
+  }
+})();
+function headingAt(t) { return HDG[idxAt(path.t, t)]; }
+
+// ------------------------------------------------------------ guard state --
+P.guards.forEach((g) => {
+  g.first = g.alarms.length ? g.alarms[0] : null;
+  g.falseAlarm = g.first !== null && (!HAS_ATTACK || g.first < P.start - 1e-6 ||
+                                      (P.end !== null && g.first > P.end + 1e-6));
+  g.caught = g.alarms.find((a) => HAS_ATTACK && a >= P.start - 1e-6 &&
+                                  (P.end === null || a <= P.end + 1e-6));
+});
+function levelAt(g, t) {
+  if (!g.lt.length || t < g.lt[0]) return 0;
+  const i = idxAt(g.lt, t);
+  if (t - g.lt[i] > 6) return 0;      // no recent value: a gap in the log
+  return g.lv[i] ?? 0;
+}
+function guardState(g, t) {
+  const fired = g.alarms.filter((a) => a <= t + 1e-9);
+  if (g.caught !== undefined && g.caught <= t + 1e-9) {
+    return { cls: "alarm", text: "ALARM " + after(g.caught - P.onset) };
+  }
+  if (fired.length) return { cls: "false", text: "False alarm at " + clock(fired[0]) };
+  if (HAS_ATTACK && t >= T1 - 1e-6) return { cls: "missed", text: "Missed it" };
+  const lv = levelAt(g, t);
+  const pc = lv >= 3 ? "300%+" : Math.round(lv * 100) + "%";
+  if (lv >= 0.6) return { cls: "sus", text: "Suspicious  " + pc };
+  return { cls: "", text: "Watching  " + pc };
+}
+
+// ------------------------------------------------------------- DOM: setup --
+$("title").textContent = P.title;
+$("subtitle").textContent = P.attack_label;
+$("story").textContent = P.story;
+
+function ring(r, w, frac, color, bg = "#2c3b40") {
+  const c = 2 * Math.PI * r;
+  return `<circle r="${r}" cx="0" cy="0" fill="none" stroke="${bg}" stroke-width="${w}"/>` +
+    `<circle class="arc" r="${r}" cx="0" cy="0" fill="none" stroke="${color}" ` +
+    `stroke-width="${w}" stroke-linecap="round" transform="rotate(-90)" ` +
+    `stroke-dasharray="${(clamp(frac, 0, 1) * c).toFixed(1)} ${c.toFixed(1)}"/>`;
+}
+const guardEls = {};
+P.guards.forEach((g) => {
+  const el = document.createElement("div");
+  el.className = "guard";
+  el.title = g.name + " (" + g.tech + "): " + g.how;
+  el.innerHTML = `<svg viewBox="-20 -20 40 40" width="40" height="40">${ring(15, 5, 0, C.teal)}
+    <text class="pct" x="0" y="4" text-anchor="middle" font-size="10" fill="${C.text}"></text></svg>
+    <div><div class="nm">${g.name}</div><div class="st"></div></div>`;
+  $(g.group === "ai" ? "g-ai" : "g-physics").appendChild(el);
+  guardEls[g.key] = { el, arc: el.querySelector(".arc"), pct: el.querySelector(".pct"),
+                      st: el.querySelector(".st"), last: "" };
+});
+
+function gauge(id, label) {
+  $(id).innerHTML = `<svg viewBox="-60 -60 120 120">${ring(48, 9, 0, C.teal)}
+    <text class="val" x="0" y="4" text-anchor="middle"></text>
+    <text class="unit" x="0" y="22" text-anchor="middle"></text></svg>
+    <div class="lbl">${label}</div>`;
+  const el = $(id);
+  return { arc: el.querySelector(".arc"), val: el.querySelector(".val"),
+           unit: el.querySelector(".unit") };
+}
+const G = { lie: gauge("gg-lie", "GPS lie"), threat: gauge("gg-threat", "Suspicion"),
+            speed: gauge("gg-speed", "Real speed"), guards: gauge("gg-guards", "Alarms") };
+function setGauge(g, frac, value, unit, color) {
+  const c = 2 * Math.PI * 48;
+  g.arc.setAttribute("stroke-dasharray", (clamp(frac, 0, 1) * c).toFixed(1) + " " + c.toFixed(1));
+  g.arc.setAttribute("stroke", color);
+  g.val.textContent = value; g.unit.textContent = unit;
+}
+const maxOff = Math.max(...path.off.filter((v) => v !== null), 0);
+const lieScale = (() => { const x = Math.max(5, maxOff * 1.1), s = niceStep(x); return Math.ceil(x / s) * s; })();
+
+// --------------------------------------------------------------- events --
+const EVENTS = [];
+EVENTS.push({ t: T0, cls: "good", text: "Recording starts: the drone is flying its " +
+  "mission and trusts its GPS." });
+if (HAS_ATTACK) {
+  EVENTS.push({ t: P.start, cls: "attack", text: "Attack begins: a fake GPS transmitter " +
+    "starts overpowering the real satellites." });
+  let next = 0; const marks = [1, 5, 10, 25, 50, 100, 250, 500];
+  for (let i = 0; i < N && next < marks.length; i++) {
+    if ((path.off[i] ?? 0) >= marks[next]) {
+      EVENTS.push({ t: path.t[i], cls: "attack", text: "GPS is now " + marks[next] +
+        " m away from where the drone really is." });
+      next++;
+    }
+  }
+  if (P.end !== null && P.end < T1 - 0.5) EVENTS.push({ t: P.end, cls: "", text:
+    "The attacker switches the fake transmitter off." });
+}
+P.guards.forEach((g) => {
+  if (g.caught !== undefined) {
+    EVENTS.push({ t: g.caught, cls: "alarm", text: g.name + " raised the ALARM, " +
+      fmtS(g.caught - P.onset) + " after the attack began (drone pushed " +
+      fmtM(g.moved ?? 0) + ")." });
+  } else if (g.first !== null) {
+    EVENTS.push({ t: g.first, cls: "false", text: g.name + " gave a false alarm (no " +
+      "attack was happening at that moment)." });
+  }
+});
+{
+  const caught = P.guards.filter((g) => g.caught !== undefined).length;
+  const falses = P.guards.filter((g) => g.falseAlarm).length;
+  let text;
+  if (HAS_ATTACK) {
+    text = caught ? `Flight over: ${caught} of ${P.guards.length} guards caught the attack.`
+                  : `Flight over: no guard caught this attack. The attacker wins this one.`;
+  } else {
+    text = falses ? `Flight over: no attack, but ${falses} guard(s) gave a false alarm.`
+                  : "Flight over: no attack and no false alarm. Every guard stayed quiet.";
+  }
+  EVENTS.push({ t: T1, cls: caught || !HAS_ATTACK ? "good" : "attack", text });
+}
+EVENTS.sort((a, b) => a.t - b.t);
+
+// ------------------------------------------------------------ playback --
+let t = P.start_t !== null && P.start_t !== undefined ? P.start_t : T0;
+let playing = !!P.autoplay;
+let speed = SPEEDS.reduce((best, s) => Math.abs((T1 - T0) / s - 40) <
+                          Math.abs((T1 - T0) / best - 40) ? s : best, SPEEDS[0]);
+const speedBox = $("speeds");
+SPEEDS.forEach((s) => {
+  const b = document.createElement("button");
+  b.textContent = s + "x"; b.dataset.s = s;
+  b.onclick = () => { speed = s; syncButtons(); };
+  speedBox.appendChild(b);
+});
+function syncButtons() {
+  [...speedBox.children].forEach((b) => b.classList.toggle("on", +b.dataset.s === speed));
+  $("play").textContent = playing ? "Pause" : (t >= T1 ? "Replay" : "Play");
+}
+$("play").onclick = () => { if (t >= T1) seek(T0); playing = !playing; syncButtons(); };
+$("restart").onclick = () => { seek(T0); playing = true; syncButtons(); };
+$("jump").onclick = () => { seek(HAS_ATTACK ? Math.max(T0, P.start - 3) : T0);
+  playing = true; syncButtons(); };
+$("jump").disabled = !HAS_ATTACK;
+if (!HAS_ATTACK) $("jump").style.opacity = .4;
+document.addEventListener("keydown", (e) => { if (e.code === "Space") {
+  e.preventDefault(); $("play").onclick(); } });
+
+const pulses = [];
+let flashUntil = 0;
+function seek(nt) { t = clamp(nt, T0, T1); cam.ready = false; pulses.length = 0; }
+
+// ----------------------------------------------------------- the map --
+const map = $("map"), mctx = map.getContext("2d");
+const cam = { x: 0, y: 0, hw: 30, ready: false };
+const bounds = (() => {
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (let i = 0; i < N; i++) for (const [e, n] of [[path.te[i], path.tn[i]], [path.se[i], path.sn[i]]]) {
+    if (e === null || n === null) continue;
+    a = Math.min(a, e); b = Math.max(b, e); c = Math.min(c, n); d = Math.max(d, n);
+  }
+  return { e0: a, e1: b, n0: c, n1: d };
+})();
+// ground: fields and trees, fixed in the world so the motion is visible
+const ground = (() => {
+  const rnd = mulberry(7), pad = 140;
+  const e0 = bounds.e0 - pad, e1 = bounds.e1 + pad, n0 = bounds.n0 - pad, n1 = bounds.n1 + pad;
+  const area = (e1 - e0) * (n1 - n0);
+  const fields = [], trees = [];
+  for (let k = 0; k < Math.min(160, area / 9000); k++) {
+    fields.push({ e: e0 + rnd() * (e1 - e0), n: n0 + rnd() * (n1 - n0), w: 25 + rnd() * 70,
+                  h: 18 + rnd() * 50, a: rnd() * Math.PI, c: rnd() });
+  }
+  for (let k = 0; k < Math.min(1800, area / 320); k++) {
+    const cluster = rnd() < 0.7 && trees.length;
+    const base = cluster ? trees[Math.floor(rnd() * trees.length)] : null;
+    trees.push(base ? { e: base.e + (rnd() - .5) * 22, n: base.n + (rnd() - .5) * 22, r: 0.6 + rnd() * 1.2 }
+                    : { e: e0 + rnd() * (e1 - e0), n: n0 + rnd() * (n1 - n0), r: 0.6 + rnd() * 1.2 });
+  }
+  return { fields, trees };
+})();
+
+function fit(canvas) {
+  const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
+  const w = Math.max(10, Math.round(r.width * dpr)), h = Math.max(10, Math.round(r.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  return { w: r.width, h: r.height, dpr };
+}
+
+function drawDrone(ctx, x, y, ang, s, opt) {
+  // top view of a DJI-style folding quadcopter: a sleek dark body, four angled arms,
+  // black motors with spinning blades, and a camera gimbal at the nose (it points the way it flies)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-ang + Math.PI / 2);     // nose up when flying north
+  ctx.globalAlpha = opt.alpha ?? 1;
+  const g = !!opt.ghost, R = s * .23;  // prop radius
+  const rotors = [[-s * .40, -s * .29], [s * .40, -s * .29], [s * .37, s * .33], [-s * .37, s * .33]];
+  const bodyPath = () => {             // long rounded shell, narrower at the nose
+    const L = s * .27, W = s * .125;
+    ctx.beginPath();
+    ctx.moveTo(0, -L);
+    ctx.bezierCurveTo(W * .85, -L, W, -L * .55, W * 1.02, -L * .1);
+    ctx.bezierCurveTo(W * 1.08, L * .45, W * .95, L * .95, 0, L);
+    ctx.bezierCurveTo(-W * .95, L * .95, -W * 1.08, L * .45, -W * 1.02, -L * .1);
+    ctx.bezierCurveTo(-W, -L * .55, -W * .85, -L, 0, -L);
+    ctx.closePath();
+  };
+  const armPath = (cx, cy) => {         // tapered arm from the body to a motor
+    const len = Math.hypot(cx, cy), ux = cx / len, uy = cy / len, px = -uy, py = ux;
+    const r0 = s * .05, r1 = s * .03, sx = ux * s * .06, sy = uy * s * .06;
+    ctx.beginPath();
+    ctx.moveTo(sx + px * r0, sy + py * r0); ctx.lineTo(cx + px * r1, cy + py * r1);
+    ctx.lineTo(cx - px * r1, cy - py * r1); ctx.lineTo(sx - px * r0, sy - py * r0);
+    ctx.closePath();
+  };
+  if (!g) {                            // soft shadow on the ground
+    ctx.save(); ctx.translate(s * .14, s * .18); ctx.fillStyle = "rgba(0,0,0,.30)";
+    rotors.forEach(([cx, cy]) => { armPath(cx, cy); ctx.fill(); ctx.beginPath(); ctx.arc(cx, cy, R * .8, 0, Math.PI * 2); ctx.fill(); });
+    bodyPath(); ctx.fill();
+    ctx.restore();
+  }
+  // arms
+  rotors.forEach(([cx, cy]) => {
+    if (g) {
+      ctx.strokeStyle = C.orange; ctx.lineWidth = s * .04; ctx.lineCap = "round"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
+    } else {
+      armPath(cx, cy);
+      const ag = ctx.createLinearGradient(0, 0, cx, cy);
+      ag.addColorStop(0, "#3d4347"); ag.addColorStop(1, "#24282b");
+      ctx.fillStyle = ag; ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = .8; ctx.stroke();
+    }
+  });
+  // propellers: a blurred spinning disc, two dark blades and the motor
+  rotors.forEach(([cx, cy], k) => {
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    if (g) { ctx.fillStyle = "rgba(255,138,76,.08)"; ctx.fill(); ctx.strokeStyle = "rgba(255,138,76,.85)"; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
+    else {
+      const pg = ctx.createRadialGradient(cx, cy, R * .15, cx, cy, R);
+      pg.addColorStop(0, "rgba(210,225,228,.20)"); pg.addColorStop(.85, "rgba(210,225,228,.12)"); pg.addColorStop(1, "rgba(210,225,228,.02)");
+      ctx.fillStyle = pg; ctx.fill();
+      const spin = opt.spin * (k % 2 ? 1 : -1);
+      for (const off of [0, Math.PI]) {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(spin + off);
+        ctx.fillStyle = "rgba(20,24,26,.28)";           // motion blur behind the blade
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * .97, -0.6, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#15191b";                      // the blade itself (black, like DJI props)
+        ctx.beginPath(); ctx.ellipse(R * .5, 0, R * .48, s * .03, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.18)";        // a thin glint along the blade
+        ctx.beginPath(); ctx.ellipse(R * .55, -s * .008, R * .35, s * .007, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    // motor: dark can with a metal ring; the front pair carry orange tips
+    ctx.beginPath(); ctx.arc(cx, cy, s * .055, 0, Math.PI * 2);
+    if (g) { ctx.fillStyle = "rgba(255,138,76,.6)"; ctx.fill(); }
+    else {
+      const mg = ctx.createRadialGradient(cx - s * .015, cy - s * .015, 1, cx, cy, s * .055);
+      mg.addColorStop(0, "#5b6266"); mg.addColorStop(1, "#141719");
+      ctx.fillStyle = mg; ctx.fill();
+      ctx.strokeStyle = k < 2 ? "#ff7a3d" : "#8a9397"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = "#c9d0d2"; ctx.beginPath(); ctx.arc(cx, cy, s * .014, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  // body
+  bodyPath();
+  if (!g) {
+    const bg = ctx.createLinearGradient(-s * .13, 0, s * .13, 0);
+    bg.addColorStop(0, "#1b1f21"); bg.addColorStop(.45, "#4a5155"); bg.addColorStop(.6, "#3a4044"); bg.addColorStop(1, "#16191b");
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.strokeStyle = opt.alarm ? C.red : C.teal; ctx.lineWidth = 2;   // outline in the status colour
+    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;
+    // top shell details: a glossy ridge, a battery seam and side vents
+    ctx.fillStyle = "rgba(255,255,255,.13)";
+    ctx.beginPath(); ctx.ellipse(-s * .02, -s * .06, s * .025, s * .13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-s * .1, s * .07); ctx.quadraticCurveTo(0, s * .1, s * .1, s * .07); ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,.6)";
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.moveTo(sx * s * .065, s * (.12 + i * .03)); ctx.lineTo(sx * s * .095, s * (.115 + i * .03)); ctx.stroke();
+    }
+    // camera gimbal at the nose with a glass lens
+    ctx.fillStyle = "#101315"; ctx.strokeStyle = "#5f686c"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s * .06, -s * .33, s * .12, s * .085, s * .025) : ctx.rect(-s * .06, -s * .33, s * .12, s * .085);
+    ctx.fill(); ctx.stroke();
+    const lg = ctx.createRadialGradient(-s * .008, -s * .295, 1, 0, -s * .288, s * .03);
+    lg.addColorStop(0, "#9fd3ff"); lg.addColorStop(.5, "#2b5d8c"); lg.addColorStop(1, "#0a1520");
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, -s * .288, s * .028, 0, Math.PI * 2); ctx.fill();
+    // status light on top (blinks red during an alarm)
+    const blink = opt.alarm ? (Math.floor(opt.now / 250) % 2 ? C.red : "#5a1a22") : C.teal;
+    ctx.fillStyle = blink; ctx.shadowColor = blink; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(0, s * .02, s * .03, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.fillStyle = "rgba(255,138,76,.18)"; ctx.fill();
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.orange; ctx.beginPath(); ctx.arc(0, -s * .3, s * .03, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function satellite(ctx, x, y, s, alpha) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#cfd8dc"; ctx.fillRect(-s * .18, -s * .18, s * .36, s * .36);
+  ctx.fillStyle = "#3b6f9e";
+  ctx.fillRect(-s * .75, -s * .12, s * .5, s * .24); ctx.fillRect(s * .25, -s * .12, s * .5, s * .24);
+  ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = 1;
+  ctx.strokeRect(-s * .75, -s * .12, s * .5, s * .24); ctx.strokeRect(s * .25, -s * .12, s * .5, s * .24);
+  ctx.restore();
+}
+
+function spoofer(ctx, x, y, s, alpha, now) {
+  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#3a2a24"; ctx.strokeStyle = C.orange; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.rect(-s * .5, -s * .1, s, s * .45); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -s * .1); ctx.lineTo(0, -s * .75); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-s * .25, -s * .6); ctx.lineTo(0, -s * .75); ctx.lineTo(s * .25, -s * .6); ctx.stroke();
+  ctx.fillStyle = Math.floor(now / 300) % 2 ? C.red : "#5a1a22";
+  ctx.beginPath(); ctx.arc(0, -s * .78, s * .07, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function tag(ctx, x, y, text, color, bg = "rgba(16,24,26,.85)") {
+  ctx.font = "600 11px Segoe UI, system-ui, sans-serif";
+  const w = ctx.measureText(text).width + 12;
+  ctx.fillStyle = bg; ctx.strokeStyle = color; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(x - w / 2, y - 9, w, 18, 6) : ctx.rect(x - w / 2, y - 9, w, 18);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + .5);
+}
+
+function drawMap(now, alarmed, attackOn) {
+  const { w, h, dpr } = fit(map);
+  const ctx = mctx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const te = at(path.te, t), tn = at(path.tn, t), se = at(path.se, t), sn = at(path.sn, t);
+  const off = Math.hypot(se - te, sn - tn);
+  // camera: keep both drones in view, at least 30 m across
+  const need = Math.max(28, Math.abs(se - te) / 2 + 22, (Math.abs(sn - tn) / 2 + 22) * w / h);
+  const tx = (te + se) / 2, ty = (tn + sn) / 2;
+  if (!cam.ready) { cam.x = tx; cam.y = ty; cam.hw = need; cam.ready = true; }
+  const k = Math.min(1, frameDt * 3.5);
+  cam.x += (tx - cam.x) * Math.min(1, frameDt * 6); cam.y += (ty - cam.y) * Math.min(1, frameDt * 6);
+  cam.hw += (need - cam.hw) * k;
+  const scale = (w / 2) / cam.hw;
+  const S = (e, n) => [w / 2 + (e - cam.x) * scale, h / 2 - (n - cam.y) * scale];
+
+  // ground
+  const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * .75);
+  bg.addColorStop(0, "#1f2c2a"); bg.addColorStop(1, "#141c1e");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  const ve0 = cam.x - cam.hw - 80, ve1 = cam.x + cam.hw + 80;
+  const vn0 = cam.y - cam.hw * h / w - 80, vn1 = cam.y + cam.hw * h / w + 80;
+  ground.fields.forEach((f) => {
+    if (f.e < ve0 || f.e > ve1 || f.n < vn0 || f.n > vn1) return;
+    const [x, y] = S(f.e, f.n);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(f.a);
+    ctx.fillStyle = f.c < .5 ? "rgba(84,110,70,.16)" : "rgba(120,104,70,.12)";
+    ctx.fillRect(-f.w * scale / 2, -f.h * scale / 2, f.w * scale, f.h * scale);
+    ctx.restore();
+  });
+  // grid
+  const step = niceStep(cam.hw / 3);
+  ctx.strokeStyle = "rgba(255,255,255,.045)"; ctx.lineWidth = 1;
+  for (let e = Math.floor(ve0 / step) * step; e <= ve1; e += step) {
+    const [x] = S(e, 0); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let n = Math.floor(vn0 / step) * step; n <= vn1; n += step) {
+    const [, y] = S(0, n); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  ground.trees.forEach((tr) => {
+    if (tr.e < ve0 || tr.e > ve1 || tr.n < vn0 || tr.n > vn1) return;
+    const [x, y] = S(tr.e, tr.n), r = clamp(tr.r * scale, 1.2, 26);
+    ctx.fillStyle = "rgba(30,58,44,.9)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (r > 3) { ctx.fillStyle = "rgba(60,98,70,.55)"; ctx.beginPath();
+      ctx.arc(x - r * .25, y - r * .25, r * .55, 0, Math.PI * 2); ctx.fill(); }
+  });
+
+  // trails
+  const i1 = idxAt(path.t, t);
+  const i0 = idxAt(path.t, t - 40);
+  ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (let i = Math.max(1, i0); i <= i1; i++) {
+    const a = S(path.te[i - 1], path.tn[i - 1]), b = S(path.te[i], path.tn[i]);
+    ctx.strokeStyle = `rgba(46,230,166,${0.08 + 0.6 * (i - i0) / Math.max(1, i1 - i0)})`;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  if (HAS_ATTACK && t >= P.start) {
+    const j0 = idxAt(path.t, Math.max(P.start, t - 40));
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = "rgba(255,138,76,.75)"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = j0; i <= i1; i++) { const p = S(path.se[i], path.sn[i]);
+      i === j0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  const [dx, dy] = S(te, tn), [gx, gy] = S(se, sn);
+  const ds = 66;
+  // satellites (real GPS) and the fake transmitter
+  const sats = [[w - 150, 34], [w - 92, 62], [w - 40, 30]];
+  const dash = (now / 40) % 16;
+  sats.forEach(([x, y]) => {
+    ctx.save(); ctx.setLineDash([3, 6]); ctx.lineDashOffset = -dash;
+    ctx.strokeStyle = attackOn ? "rgba(140,200,255,.10)" : "rgba(140,200,255,.35)";
+    ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke(); ctx.restore();
+    satellite(ctx, x, y, 22, attackOn ? .45 : 1);
+  });
+  ctx.fillStyle = C.muted; ctx.font = "11px Segoe UI, system-ui, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(attackOn ? "real GPS satellites (drowned out)" : "real GPS satellites", w - 95, 92);
+  const spAlpha = attackOn ? 1 : 0;
+  if (spAlpha) {
+    const sx = 70, sy = h - 64;
+    for (let k = 0; k < 4; k++) {
+      const r = ((now / 18) + k * 30) % 120;
+      ctx.strokeStyle = `rgba(255,138,76,${0.55 * (1 - r / 120)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy - 20, r, -Math.PI * .5, Math.PI * .25); ctx.stroke();
+    }
+    ctx.save(); ctx.setLineDash([2, 7]); ctx.lineDashOffset = -dash * 1.5;
+    ctx.strokeStyle = "rgba(255,138,76,.55)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy - 30); ctx.lineTo(dx, dy); ctx.stroke(); ctx.restore();
+    spoofer(ctx, sx, sy, 34, 1, now);
+    ctx.fillStyle = C.orange; ctx.textAlign = "center";
+    ctx.fillText("fake GPS transmitter", sx, sy + 26);
+  }
+
+  // the lie: from the real drone to where GPS puts it
+  const pix = Math.hypot(gx - dx, gy - dy);
+  if (HAS_ATTACK && t >= P.start && off > 0.05) {
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = C.orange; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(gx, gy); ctx.stroke(); ctx.restore();
+    drawDrone(ctx, gx, gy, headingAt(t), ds, { ghost: true, alpha: .9 });
+    const far = pix > 2.2 * ds;
+    const mx = far ? (dx + gx) / 2 : Math.max(dx, gx) + ds * 1.15;
+    const my = far ? (dy + gy) / 2 : Math.min(dy, gy) - ds * .55;
+    tag(ctx, mx, my, "GPS lie " + fmtM(off), C.orange);
+  }
+  // alarm pulses
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const age = (now - pulses[i]) / 1400;
+    if (age > 1) { pulses.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(255,77,94,${1 - age})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(dx, dy, 28 + age * 110, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (alarmed) {
+    ctx.strokeStyle = `rgba(255,77,94,${0.35 + 0.25 * Math.sin(now / 160)})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(dx, dy, ds * .78, 0, Math.PI * 2); ctx.stroke();
+  }
+  drawDrone(ctx, dx, dy, headingAt(t), ds, { spin: now / 30, alarm: alarmed, now });
+  tag(ctx, dx, dy + ds * .78, "REAL DRONE", alarmed ? C.red : C.teal);
+
+  // red edge glow right after an alarm
+  if (now < flashUntil) {
+    const a = (flashUntil - now) / 1500;
+    ctx.strokeStyle = `rgba(255,77,94,${0.8 * a})`; ctx.lineWidth = 10; ctx.strokeRect(0, 0, w, h);
+  }
+  drawMini(ctx, w, h, te, tn, se, sn);
+  // scale bar
+  const bar = niceStep(cam.hw / 2.5), bpx = bar * scale;
+  ctx.strokeStyle = C.text; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(w - 20 - bpx, h - 52); ctx.lineTo(w - 20, h - 52); ctx.stroke();
+  ctx.fillStyle = C.text; ctx.textAlign = "right"; ctx.font = "11px Segoe UI, system-ui, sans-serif";
+  ctx.fillText(bar + " m", w - 20, h - 58);
+  ctx.textAlign = "left"; ctx.fillStyle = C.muted; ctx.fillText("Top view, north is up", 16, h - 16);
+}
+
+function drawMini(ctx, w, h, te, tn, se, sn) {
+  const mw = 150, mh = 110, x0 = 14, y0 = 14;
+  ctx.fillStyle = "rgba(15,22,24,.82)"; ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, mw, mh, 10) : ctx.rect(x0, y0, mw, mh);
+  ctx.fill(); ctx.stroke();
+  const pad = 10, be = Math.max(1, bounds.e1 - bounds.e0), bn = Math.max(1, bounds.n1 - bounds.n0);
+  const sc = Math.min((mw - 2 * pad) / be, (mh - 2 * pad - 12) / bn);
+  const cx = x0 + mw / 2, cy = y0 + 12 + (mh - 12) / 2;
+  const M = (e, n) => [cx + (e - (bounds.e0 + bounds.e1) / 2) * sc, cy - (n - (bounds.n0 + bounds.n1) / 2) * sc];
+  ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(46,230,166,.6)"; ctx.beginPath();
+  for (let i = 0; i < N; i += 2) { const p = M(path.te[i], path.tn[i]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
+  ctx.stroke();
+  if (HAS_ATTACK) {
+    ctx.strokeStyle = "rgba(255,138,76,.7)"; ctx.beginPath(); let first = true;
+    for (let i = 0; i < N; i += 2) { if (path.t[i] < P.start) continue;
+      const p = M(path.se[i], path.sn[i]); first ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); first = false; }
+    ctx.stroke();
+  }
+  const a = M(te, tn), b = M(se, sn);
+  ctx.fillStyle = C.orange; ctx.beginPath(); ctx.arc(b[0], b[1], 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.teal; ctx.beginPath(); ctx.arc(a[0], a[1], 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.muted; ctx.font = "10px Segoe UI, system-ui, sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("WHOLE FLIGHT", x0 + 8, y0 + 13);
+}
+
+// ----------------------------------------------------- scrubber + chart --
+const scrub = $("scrub"), sctx = scrub.getContext("2d");
+function drawScrub() {
+  const { w, h, dpr } = fit(scrub); sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.clearRect(0, 0, w, h);
+  const X = (v) => 8 + (v - T0) / (T1 - T0) * (w - 16), y = h / 2;
+  sctx.fillStyle = "#2b3a3f"; sctx.fillRect(8, y - 4, w - 16, 8);
+  if (HAS_ATTACK) { sctx.fillStyle = "rgba(255,138,76,.45)";
+    sctx.fillRect(X(P.start), y - 4, X(P.end ?? T1) - X(P.start), 8); }
+  sctx.fillStyle = "rgba(46,230,166,.8)"; sctx.fillRect(8, y - 2, X(t) - 8, 4);
+  P.guards.forEach((g) => g.alarms.forEach((a) => {
+    sctx.fillStyle = g.falseAlarm && !(g.caught === a) ? C.amber : C.red;
+    sctx.fillRect(X(a) - 1, y - 11, 2, 22);
+  }));
+  sctx.fillStyle = "#fff"; sctx.beginPath(); sctx.arc(X(t), y, 7, 0, Math.PI * 2); sctx.fill();
+}
+let dragging = false;
+function scrubTo(e) { const r = scrub.getBoundingClientRect();
+  seek(T0 + clamp((e.clientX - r.left - 8) / (r.width - 16), 0, 1) * (T1 - T0)); }
+scrub.addEventListener("pointerdown", (e) => { dragging = true; scrub.setPointerCapture(e.pointerId); scrubTo(e); });
+scrub.addEventListener("pointermove", (e) => { if (dragging) scrubTo(e); });
+scrub.addEventListener("pointerup", () => { dragging = false; });
+
+const chart = $("chart"), cctx = chart.getContext("2d");
+function drawChart() {
+  const { w, h, dpr } = fit(chart); cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cctx.clearRect(0, 0, w, h);
+  const L = 44, R = 10, T = 8, B = 24, pw = w - L - R, ph = h - T - B;
+  const ymax = Math.max(2, maxOff * 1.15), ys = niceStep(ymax / 3);
+  const X = (v) => L + (v - T0) / (T1 - T0) * pw, Y = (v) => T + ph - v / ymax * ph;
+  cctx.font = "11px Segoe UI, system-ui, sans-serif"; cctx.fillStyle = C.muted;
+  cctx.textAlign = "right"; cctx.textBaseline = "middle";
+  for (let v = 0; v <= ymax + 1e-9; v += ys) {
+    cctx.strokeStyle = "rgba(255,255,255,.06)"; cctx.beginPath(); cctx.moveTo(L, Y(v)); cctx.lineTo(w - R, Y(v)); cctx.stroke();
+    cctx.fillText(v + " m", L - 6, Y(v));
+  }
+  cctx.textAlign = "center"; cctx.textBaseline = "top";
+  const xs = niceStep((T1 - T0) / 6);
+  for (let v = 0; v <= T1 - T0 + 1e-9; v += xs) cctx.fillText(clock(T0 + v), X(T0 + v), T + ph + 6);
+  if (HAS_ATTACK) { cctx.fillStyle = "rgba(255,138,76,.10)";
+    cctx.fillRect(X(P.start), T, X(P.end ?? T1) - X(P.start), ph);
+    cctx.fillStyle = C.orange; cctx.textAlign = "left"; cctx.fillText("attack", X(P.start) + 4, T + 2); }
+  const line = (upto, color, width) => {
+    cctx.strokeStyle = color; cctx.lineWidth = width; cctx.beginPath(); let first = true;
+    for (let i = 0; i < N && path.t[i] <= upto; i++) { const v = path.off[i]; if (v === null) continue;
+      first ? cctx.moveTo(X(path.t[i]), Y(v)) : cctx.lineTo(X(path.t[i]), Y(v)); first = false; }
+    cctx.stroke();
+  };
+  line(T1, "rgba(255,138,76,.18)", 1.5);
+  line(t, C.orange, 2.5);
+  P.guards.forEach((g) => { if (g.first === null || g.first > t) return;
+    const a = g.caught !== undefined ? g.caught : g.first;
+    cctx.strokeStyle = g.caught !== undefined ? C.red : C.amber; cctx.lineWidth = 1.5;
+    cctx.setLineDash([3, 3]); cctx.beginPath(); cctx.moveTo(X(a), T); cctx.lineTo(X(a), T + ph); cctx.stroke();
+    cctx.setLineDash([]); });
+  cctx.strokeStyle = "rgba(255,255,255,.5)"; cctx.lineWidth = 1;
+  cctx.beginPath(); cctx.moveTo(X(t), T); cctx.lineTo(X(t), T + ph); cctx.stroke();
+  const cur = at(path.off, t);
+  cctx.fillStyle = C.orange; cctx.beginPath(); cctx.arc(X(t), Y(cur), 4, 0, Math.PI * 2); cctx.fill();
+}
+
+// ------------------------------------------------------------ panels --
+let shown = -1, whyShown = "";
+function updatePanels() {
+  const attackOn = HAS_ATTACK && t >= P.start && (P.end === null || t <= P.end + 0.2);
+  let alarmed = false, firstCatch = null, falseNow = null, alarmsN = 0, maxLv = 0;
+  P.guards.forEach((g) => {
+    const s = guardState(g, t);
+    const ge = guardEls[g.key];
+    const lv = levelAt(g, t);
+    maxLv = Math.max(maxLv, lv);
+    if (s.cls === "alarm") { alarmed = true; alarmsN++;
+      if (!firstCatch || g.caught < firstCatch.caught) firstCatch = g; }
+    if (s.cls === "false") { alarmsN++; if (!falseNow) falseNow = g; }
+    const color = s.cls === "alarm" ? C.red : s.cls === "false" || s.cls === "sus" ? C.amber
+                : s.cls === "missed" ? C.grey : C.teal;
+    const c = 2 * Math.PI * 15;
+    const frac = s.cls === "alarm" || s.cls === "false" ? 1 : clamp(lv, 0, 1);
+    ge.arc.setAttribute("stroke-dasharray", (frac * c).toFixed(1) + " " + c.toFixed(1));
+    ge.arc.setAttribute("stroke", color);
+    ge.pct.textContent = s.cls === "alarm" || s.cls === "false" ? "!" : s.cls === "missed" ? "-"
+                       : lv >= 3 ? "300+" : String(Math.round(lv * 100));
+    if (ge.last !== s.cls) { ge.el.className = "guard " + s.cls; ge.last = s.cls; }
+    ge.st.textContent = s.text;
+  });
+  // status pill and banner
+  const st = $("status"), bn = $("banner");
+  const caughtAll = P.guards.filter((g) => g.caught !== undefined).length;
+  let cls, text, sub = "";
+  if (alarmed) {
+    cls = "alarm"; text = "SPOOFING DETECTED";
+    sub = `${firstCatch.name} caught it ${after(firstCatch.caught - P.onset).replace("after ", "")}${firstCatch.caught - P.onset < 0.05 ? "" : " after the attack began"}` +
+          `, when the GPS was ${fmtM(firstCatch.moved ?? 0)} off`;
+  } else if (attackOn) {
+    cls = "attack"; text = "GPS UNDER ATTACK";
+    sub = "You can see the lie here. The drone cannot, until a guard notices.";
+  } else if (falseNow && !HAS_ATTACK) {
+    cls = "false"; text = "FALSE ALARM"; sub = falseNow.name + " fired, but there is no attack";
+  } else if (HAS_ATTACK && t > (P.end ?? T1)) {
+    cls = "done"; text = caughtAll ? "ATTACK OVER" : "ATTACK NOT DETECTED";
+    sub = caughtAll ? "" : `the GPS was pushed ${fmtM(maxOff)} and no guard noticed`;
+  } else {
+    cls = "ok"; text = "GPS TRUSTED"; sub = "All guards quiet";
+  }
+  if (t >= T1 - 1e-6 && HAS_ATTACK && !caughtAll) {
+    cls = "done"; text = "ATTACK NOT DETECTED";
+    sub = `the GPS was pushed ${fmtM(maxOff)} and no guard noticed`;
+  }
+  bn.className = cls; bn.innerHTML = text + (sub ? `<small>${sub}</small>` : "");
+  st.className = cls === "done" ? (caughtAll ? "alarm" : "attack") : cls === "ok" ? "" : cls;
+  $("statustext").textContent = text;
+
+  // gauges
+  const off = HAS_ATTACK ? at(path.off, t) : 0;
+  setGauge(G.lie, off / lieScale, off < 10 ? off.toFixed(1) : off.toFixed(0), "metres", C.orange);
+  const lvColor = maxLv >= 1 ? C.red : maxLv >= .6 ? C.amber : C.teal;
+  setGauge(G.threat, maxLv, maxLv >= 3 ? "300%+" : Math.round(maxLv * 100) + "%", "of alarm level", lvColor);
+  const spd = at(P.spd, t) * 3.6;
+  setGauge(G.speed, spd / 50, spd.toFixed(0), "km/h", C.teal);
+  setGauge(G.guards, alarmsN / P.guards.length, alarmsN + "/" + P.guards.length,
+           "guards", alarmsN ? (alarmed ? C.red : C.amber) : C.teal);
+  $("alt").textContent = at(P.alt, t).toFixed(0) + " m above sea level";
+  const hd = (90 - headingAt(t) * 180 / Math.PI + 360) % 360;
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  $("hdg").textContent = Math.round(hd) + "° " + dirs[Math.round(hd / 45) % 8];
+
+  // events
+  const visible = EVENTS.filter((e) => e.t <= t + 1e-9);
+  if (visible.length !== shown) {
+    const grew = visible.length > shown;
+    shown = visible.length;
+    $("events").innerHTML = visible.slice().reverse().slice(0, 7).map((e, i) =>
+      `<li class="${e.cls}${grew && i === 0 ? " new" : ""}"><span class="tm">${clock(e.t)}</span>` +
+      `<span class="tx">${e.text}</span></li>`).join("");
+  }
+  const ex = P.explain;
+  const whyKey = !ex || ex.t === null ? "none" : t + 1e-9 < ex.t ? "wait" : "show";
+  if (whyKey !== whyShown) {
+    whyShown = whyKey;
+    if (whyKey === "none") {
+      $("why").innerHTML = `<div class="wait">${HAS_ATTACK ? "No guard raised an alarm on this flight." : "No alarm: nothing to explain."}</div>`;
+    } else if (whyKey === "wait") {
+      $("why").innerHTML = `<div class="wait">When a guard raises the alarm, its reasons appear here, in numbers you can check.</div>`;
+    } else {
+      const parts = ex.message.split(/\s(?=\d\)\s)/);
+      const head = parts.shift().replace(/^GPS SPOOFING ALARM/, "Alarm");
+      const items = parts.map((x) => `<li>${x.replace(/^\d\)\s*/, "")}</li>`).join("");
+      $("why").innerHTML = `<div class="who">${ex.guard} · ${ex.why}</div><div>${head}</div>` +
+                           (items ? `<ol>${items}</ol>` : "");
+    }
+  }
+  $("clock").textContent = clock(t) + " / " + clock(T1);
+  return { alarmed, attackOn };
+}
+
+// ------------------------------------------------------------- loop --
+let last = performance.now(), frameDt = 0.016;
+function frame(now) {
+  frameDt = Math.min(0.1, (now - last) / 1000); last = now;
+  const prev = t;
+  if (playing) {
+    t = Math.min(T1, t + frameDt * speed);
+    if (t >= T1) { playing = false; syncButtons(); }
+    P.guards.forEach((g) => g.alarms.forEach((a) => {
+      if (a > prev && a <= t) {
+        pulses.push(now);
+        if (g.caught === a) { flashUntil = now + 1500; }
+        const ge = guardEls[g.key].el; ge.classList.remove("flash"); void ge.offsetWidth; ge.classList.add("flash");
+      }
+    }));
+  }
+  const s = updatePanels();
+  drawMap(now, s.alarmed, s.attackOn);
+  drawScrub(); drawChart();
+  requestAnimationFrame(frame);
+}
+syncButtons();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

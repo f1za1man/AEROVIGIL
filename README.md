@@ -214,7 +214,7 @@ The project studies attacks in order to defend against them, and keeps to that:
 
 ## Project structure
 
-- `app/` offline demo dashboard
+- `app/` offline demo dashboard: a live, animated replay of each flight (the drone, where the spoofed GPS puts it, the eight detectors raising their alarms), a plain-words "How it works" page and the detailed detector charts
 - `configs/` configuration files
 - `data/` dataset and intermediate results (the dataset and large files are not
   committed)
